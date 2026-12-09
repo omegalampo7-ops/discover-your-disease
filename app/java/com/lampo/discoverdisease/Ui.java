@@ -9,6 +9,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -177,6 +178,39 @@ public class Ui {
         View v = new View(c);
         v.setLayoutParams(lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(c, h), c));
         return v;
+    }
+
+    /** شريط الحالة: أندرويد ١٥ بيرسم التطبيق تحت الشريط، فبنزود حشو الهيدر من فوق بدل ما يتغطى. */
+    public static void padStatusBar(final View v) {
+        final int l = v.getPaddingLeft(), t = v.getPaddingTop(), r = v.getPaddingRight(), b = v.getPaddingBottom();
+        v.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            public WindowInsets onApplyWindowInsets(View view, WindowInsets in) {
+                int top = 0;
+                try { top = in.getSystemWindowInsetTop(); } catch (Throwable e) { }
+                view.setPadding(l, t + top, r, b);
+                return in;
+            }
+        });
+    }
+
+    /** شريط التنقل تحت: بنزود حشو آخر عنصر عشان ما يتغطاش. */
+    public static void padNavBar(final View v) {
+        final int l = v.getPaddingLeft(), t = v.getPaddingTop(), r = v.getPaddingRight(), b = v.getPaddingBottom();
+        v.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            public WindowInsets onApplyWindowInsets(View view, WindowInsets in) {
+                int bot = 0;
+                try { bot = in.getSystemWindowInsetBottom(); } catch (Throwable e) { }
+                view.setPadding(l, t, r, b + bot);
+                return in;
+            }
+        });
+    }
+
+    public static android.widget.ProgressBar spinner(Context c) {
+        android.widget.ProgressBar pb = new android.widget.ProgressBar(c);
+        pb.setIndeterminate(true);
+        try { pb.getIndeterminateDrawable().setColorFilter(PRIMARY, android.graphics.PorterDuff.Mode.SRC_IN); } catch (Throwable e) { }
+        return pb;
     }
 
     public static void rtl(View v) {

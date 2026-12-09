@@ -138,6 +138,8 @@ public class BrowseActivity extends Activity {
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(root);
+        Ui.padStatusBar(head);
+        Ui.padNavBar(list);
 
         adapter = new BaseAdapter() {
             public int getCount() { return shown.size(); }

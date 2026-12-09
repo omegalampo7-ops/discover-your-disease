@@ -57,6 +57,8 @@ public class AboutActivity extends Activity {
         box.setPadding(p, p, p, p);
         sc.addView(box);
         root.addView(sc, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        Ui.padStatusBar(head);
+        Ui.padNavBar(sc);
 
         add(box, "التطبيق ده إيه", "تختار الأعراض اللي عندك، والتطبيق يعرض الأمراض المسجّلة علمياً اللي فيها الأعراض دي، مرتبة حسب مدى توافقها. كل مرض معاه مصدره الرسمي ولينك يفتح.\n\nالتطبيق معلومات بس: مش بيشخّص، ومش بيقول إن عندك المرض بشكل مؤكد، ومفيهوش جرعات أدوية ولا نصايح علاج. أي قرار علاجي مع الدكتور.");
         add(box, "الفهرس", "عدد الحالات: " + s.meta.get("n_dis") + "\nمنها " + s.meta.get("n_dis_hpo") + " مرض نادر/وراثي موثّق (HPO) و" + s.meta.get("n_dis_common") + " حالة شائعة\nعدد روابط حالة↔عرض: " + s.meta.get("n_ann") + "\nعدد الأعراض: " + s.meta.get("n_terms") + " (منها " + s.meta.get("n_terms_ar") + " باسم عربي)\n\nده مش كل أمراض الدنيا: دي الحالات اللي ليها توثيق للأعراض. حالات شائعة كتير لسه مش موجودة (زي ارتفاع ضغط الدم والسكتة الدماغية)، ولو عرضك مش موجود لازم تكشف عند دكتور.");

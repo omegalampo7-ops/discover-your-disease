@@ -58,6 +58,8 @@ public class HistoryActivity extends Activity {
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         TextView clear = Ui.button(this, "امسح السجل كله", 0xFFCBDDE0, 0xFF7C8F93);
+        Ui.padStatusBar(head);
+        Ui.padNavBar(clear);
         clear.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 new android.app.AlertDialog.Builder(HistoryActivity.this)

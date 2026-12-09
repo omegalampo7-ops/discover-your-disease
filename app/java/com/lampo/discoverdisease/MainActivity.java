@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private LinearLayout pickedBar;
     private ListView list;
     private View loading;
+    private TextView loadTxt;
     private LinearLayout catBar, quickBar;
     private static final String[] QUICK = {"سخونية", "كحة", "صداع", "وجع في البطن", "ترجيع", "إسهال",
             "دوخة", "تعب وإجهاد", "ضيق نفس", "وجع في المفاصل", "طفح جلدي", "رجفة"};
@@ -51,18 +52,16 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(Ui.PRIMARY);
         store = Store.get(this);
         buildUi();
-        if (!store.meta.isEmpty()) { refresh(); return; }
+        if (store.ready) { if (loading != null) loading.setVisibility(View.GONE); refresh(); return; }
         new Thread(new Runnable() {
             public void run() {
                 try {
                     store.load();
                     runOnUiThread(new Runnable() { public void run() { loading.setVisibility(View.GONE); refresh(); maybeDisclaimer(); } });
-                    new Thread(new Runnable() { public void run() { try { store.ensureNorm(); } catch (Throwable t) { } } }).start();
                 } catch (final Exception e) {
                     runOnUiThread(new Runnable() {
                         public void run() {
-                            loading.setVisibility(View.GONE);
-                            Toast.makeText(MainActivity.this, "مشكلة في تحميل الفهرس: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                            if (loadTxt != null) loadTxt.setText("مش قادر أحمّل الفهرس: " + e.getMessage() + "\nاقفل التطبيق وافتحه تاني.");
                         }
                     });
                 }
@@ -232,9 +231,16 @@ public class MainActivity extends Activity {
         list.setDividerHeight(0);
         list.setBackgroundColor(Ui.BG);
 
-        loading = Ui.text(this, "بحمّل الفهرس… أول مرة بس، خد ثانية.", 15, Ui.TEXT2, false);
-        ((TextView) loading).setGravity(Gravity.CENTER);
-        loading.setBackgroundColor(Ui.BG);
+        LinearLayout loadBox = new LinearLayout(this);
+        loadBox.setOrientation(LinearLayout.VERTICAL);
+        loadBox.setGravity(Gravity.CENTER);
+        loadBox.setBackgroundColor(Ui.BG);
+        loadBox.addView(Ui.spinner(this), new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42)));
+        loadTxt = Ui.text(this, "بنجهز الفهرس… أول مرة بس، خد ثانية.", 15, Ui.TEXT2, false);
+        loadTxt.setGravity(Gravity.CENTER);
+        loadTxt.setPadding(0, Ui.dp(this, 12), 0, 0);
+        loadBox.addView(loadTxt);
+        loading = loadBox;
 
         android.widget.FrameLayout content = new android.widget.FrameLayout(this);
         content.addView(list, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -259,6 +265,8 @@ public class MainActivity extends Activity {
         root.addView(bar);
 
         setContentView(root);
+        Ui.padStatusBar(head);
+        Ui.padNavBar(bar);
 
         adapter = new BaseAdapter() {
             public int getCount() { return shown.size(); }
@@ -282,7 +290,9 @@ public class MainActivity extends Activity {
             public void onScrollStateChanged(AbsListView v, int state) {
                 if (state == AbsListView.OnScrollListener.SCROLL_STATE_TOUCH_SCROLL) hideKeyboard();
             }
-            public void onScroll(AbsListView v, int a, int b, int c) { }
+            public void onScroll(AbsListView v, int first, int visible, int total) {
+                if (total > 0 && first + visible >= total - 8) loadMore();
+            }
         });
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             public void onItemClick(AdapterView<?> a, View v, int i, long id) {
@@ -322,12 +332,27 @@ public class MainActivity extends Activity {
         return -1;
     }
 
+    private boolean quickDone = false;
+
     private void fillQuick() {
-        if (quickBar == null || quickBar.getChildCount() > 0 || store.meta.isEmpty()) return;
-        for (String label : QUICK) {
-            final java.util.List<Store.Term> hits = store.search(label, 0, 1);
-            if (hits.isEmpty()) continue;
-            final Store.Term t = hits.get(0);
+        if (quickBar == null || quickDone || store.meta.isEmpty()) return;
+        quickDone = true;
+        new Thread(new Runnable() {
+            public void run() {
+                final List<Store.Term> hits = new ArrayList<Store.Term>();
+                for (String label : QUICK) {
+                    List<Store.Term> h = store.search(label, 0, 1);
+                    if (!h.isEmpty()) hits.add(h.get(0));
+                }
+                runOnUiThread(new Runnable() { public void run() { addQuickChips(hits); } });
+            }
+        }).start();
+    }
+
+    private void addQuickChips(List<Store.Term> hits) {
+        if (quickBar == null) return;
+        for (Store.Term t0 : hits) {
+            final Store.Term t = t0;
             TextView chip = Ui.text(this, t.label(), 13, Ui.TEXT, false);
             chip.setBackground(Ui.round(Ui.PRIMARY_LIGHT, Ui.PRIMARY_LIGHT, 16, this));
             chip.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
@@ -351,23 +376,51 @@ public class MainActivity extends Activity {
         for (Store.Cat c : store.cats) addCatChip(catBar, c.id, c.ar);
     }
 
+    private static final int PAGE = 80;
+    private int shownTotal = 0;
+    private boolean loadingPage = false;
+
     private void refresh() {
-        if (store.meta.isEmpty()) return;
+        if (!store.ready) return;
+        if (loading != null) loading.setVisibility(View.GONE);
         fillCats();
         fillQuick();
-        shown = store.search(query, cat, 0);
+        shown = store.page(query, cat, 0, PAGE);
+        shownTotal = store.countMatches(query, cat);
         if (listNote != null) {
-            int total = store.countWhere(cat);
-            if (!query.isEmpty() && shown.isEmpty()) {
+            if (!query.isEmpty() && shownTotal == 0) {
                 listNote.setText("مفيش تطابق في القاعدة. ده مش معناه إن مفيش مرض — جرّب كلمة تانية أو راجع دكتور.");
             } else {
-                listNote.setText(query.isEmpty() ? ("كل الأعراض: " + Ui.arNum(shown.size()) + " عرض — استخدم البحث للوصول السريع")
-                        : ("نتايج البحث: " + Ui.arNum(shown.size()) + " عرض"));
+                listNote.setText(query.isEmpty() ? ("كل الأعراض: " + Ui.arNum(shownTotal) + " عرض — استخدم البحث للوصول السريع")
+                        : ("نتايج البحث: " + Ui.arNum(shownTotal) + " عرض"));
             }
         }
         if (adapter != null) adapter.notifyDataSetChanged();
+        if (list != null) list.setSelection(0);
         fillDiseaseMatches();
         updatePicked();
+    }
+
+    /** تحميل الصفحة اللي بعدها من غير ما الشاشة تتعلق. */
+    private void loadMore() {
+        if (loadingPage || shown.size() >= shownTotal) return;
+        loadingPage = true;
+        final String q = query;
+        final int c0 = cat;
+        final int off = shown.size();
+        new Thread(new Runnable() {
+            public void run() {
+                final List<Store.Term> more = store.page(q, c0, off, PAGE);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        loadingPage = false;
+                        if (!q.equals(query) || c0 != cat) return;
+                        shown.addAll(more);
+                        if (adapter != null) adapter.notifyDataSetChanged();
+                    }
+                });
+            }
+        }).start();
     }
 
     private final android.os.Handler searchHandler = new android.os.Handler(android.os.Looper.getMainLooper());

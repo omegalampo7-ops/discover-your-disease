@@ -156,6 +156,8 @@ public class ResultsActivity extends Activity {
         root.addView(loading);
 
         setContentView(root);
+        Ui.padStatusBar(head);
+        Ui.padNavBar(list);
 
         adapter = new BaseAdapter() {
             public int getCount() { return results.size(); }

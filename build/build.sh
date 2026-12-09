@@ -36,7 +36,8 @@ ls -l build/base.apk || exit 1
 echo "== ecj"
 java -jar "$SDK/ecj.jar" -source 1.8 -target 1.8 -encoding UTF-8 -nowarn \
     -bootclasspath "$AJAR" -d build/classes \
-    $(find java build/gen -name '*.java') 2>&1 | tail -25
+    $(find java build/gen -name "*.java") 2>&1 | tail -25
+[ ${PIPESTATUS[0]} -eq 0 ] || { echo "ECJ FAILED"; exit 1; }
 ls build/classes/com/lampo/discoverdisease/*.class >/dev/null 2>&1 || { echo "ECJ FAILED"; exit 1; }
 
 echo "== d8"

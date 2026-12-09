@@ -105,6 +105,8 @@ public class DiseaseActivity extends Activity {
         sc.addView(box);
         root.addView(sc, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
+        Ui.padStatusBar(head);
+        Ui.padNavBar(sc);
 
         // ١) الأعراض اللي انت اخترتها وموجودة في المرض
         if (mt.length > 0) {
