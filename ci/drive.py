@@ -76,6 +76,30 @@ def shot(name):
     print('shot', p, os.path.getsize(p), 'bytes')
 
 
+def input_text(text):
+    """adb `input text` drops spaces, so type word by word with KEYCODE_SPACE between."""
+    for i, part in enumerate(text.split(' ')):
+        if not part:
+            continue
+        if i:
+            subprocess.run(ADB + ['input', 'keyevent', '62'], capture_output=True)
+            time.sleep(0.2)
+        subprocess.run(ADB + ['input', 'text', part], capture_output=True)
+
+
+def open_results():
+    """Tap the primary button, closing the keyboard first if it is covering it."""
+    if find(dump(), CTA):
+        return tap_text(CTA, tries=3)
+    subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_BACK'], capture_output=True)
+    time.sleep(1.5)
+    if find(dump(), CTA):
+        return tap_text(CTA, tries=3)
+    subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'], capture_output=True)
+    time.sleep(3)
+    return tap_text(CTA, tries=6)
+
+
 def type_into_search(text):
     # the search box is the only EditText on the picker
     for n in nodes(dump()):
@@ -85,7 +109,7 @@ def type_into_search(text):
     subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_MOVE_END'], capture_output=True)
     for _ in range(28):
         subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_DEL'], capture_output=True)
-    subprocess.run(ADB + ['input', 'text', text], capture_output=True)
+    input_text(text)
     time.sleep(2)
 
 
@@ -145,7 +169,7 @@ if not tap_text('كحة'):
     failures.append('pick cough')
 shot('04-two-selected')
 
-if not tap_text(CTA):
+if not open_results():
     failures.append('open results')
 time.sleep(4)
 x = dump()
@@ -167,7 +191,9 @@ type_into_search('dyspnea')
 if not tap_text('ضيق نفس'):
     failures.append('pick shortness of breath')
 shot('06-two-red-flags-selected')
-if not tap_text(CTA):
+if not check(dump(), [CTA], 'primary button visible after picking'):
+    failures.append('button hidden after picking')
+if not open_results():
     failures.append('open emergency results')
 time.sleep(4)
 x = dump()
@@ -179,7 +205,7 @@ print('== repeat after back and coming back to the app')
 back()
 subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'], capture_output=True)
 time.sleep(3)
-if not tap_text(CTA):
+if not open_results():
     failures.append('open emergency results again')
 time.sleep(4)
 x = dump()

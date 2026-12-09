@@ -24,6 +24,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import android.widget.Toast;
+import android.content.Context;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.AbsListView;
 
 public class MainActivity extends Activity {
 
@@ -226,10 +229,17 @@ public class MainActivity extends Activity {
             }
         };
         list.setAdapter(adapter);
+        list.setOnScrollListener(new AbsListView.OnScrollListener() {
+            public void onScrollStateChanged(AbsListView v, int state) {
+                if (state == AbsListView.OnScrollListener.SCROLL_STATE_TOUCH_SCROLL) hideKeyboard();
+            }
+            public void onScroll(AbsListView v, int a, int b, int c) { }
+        });
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             public void onItemClick(AdapterView<?> a, View v, int i, long id) {
                 Store.Term t = shown.get(i);
                 if (picked.containsKey(t.id)) picked.remove(t.id); else picked.put(t.id, t);
+                hideKeyboard();
                 updatePicked();
                 adapter.notifyDataSetChanged();
             }
@@ -277,6 +287,7 @@ public class MainActivity extends Activity {
             chip.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     if (!picked.containsKey(t.id)) picked.put(t.id, t);
+                    hideKeyboard();
                     updatePicked();
                     adapter.notifyDataSetChanged();
                 }
@@ -307,6 +318,14 @@ public class MainActivity extends Activity {
         }
         if (adapter != null) adapter.notifyDataSetChanged();
         updatePicked();
+    }
+
+    private void hideKeyboard() {
+        View v = getCurrentFocus();
+        if (v == null) return;
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
+        v.clearFocus();
     }
 
     private void updatePicked() {
