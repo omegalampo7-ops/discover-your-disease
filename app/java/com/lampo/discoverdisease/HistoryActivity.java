@@ -26,6 +26,15 @@ public class HistoryActivity extends Activity {
         super.onCreate(b);
         Ui.rtl(getWindow().getDecorView());
         getWindow().setStatusBarColor(Ui.PRIMARY);
+        try {
+            setContentView(build());
+        } catch (Throwable t) {
+            // مفيش شاشة فاضية في أي حالة: لو حصل خطأ بنعرض رسالة وزر رجوع
+            setContentView(fallback(t));
+        }
+    }
+
+    private View build() {
         int p = Ui.dp(this, 14);
 
         LinearLayout root = new LinearLayout(this);
@@ -57,24 +66,6 @@ public class HistoryActivity extends Activity {
         list.setDividerHeight(0);
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        TextView clear = Ui.button(this, "امسح السجل كله", 0xFFCBDDE0, 0xFF7C8F93);
-        Ui.padStatusBar(head);
-        Ui.padNavBar(clear);
-        clear.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                new android.app.AlertDialog.Builder(HistoryActivity.this)
-                        .setMessage("تمسح كل الاختبارات المحفوظة؟")
-                        .setNegativeButton("لا", null)
-                        .setPositiveButton("امسح", new android.content.DialogInterface.OnClickListener() {
-                            public void onClick(android.content.DialogInterface d, int w) {
-                                History.clear(HistoryActivity.this);
-                                reload();
-                            }
-                        }).show();
-            }
-        });
-        root.addView(clear, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 14, 6, 14, 14));
-
         adapter = new BaseAdapter() {
             public int getCount() { return items.size(); }
             public Object getItem(int i) { return items.get(i); }
@@ -102,12 +93,58 @@ public class HistoryActivity extends Activity {
                 startActivity(in);
             }
         });
+
+        TextView clear = Ui.button(this, "امسح السجل كله", 0xFFCBDDE0, 0xFF7C8F93);
+        clear.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                new android.app.AlertDialog.Builder(HistoryActivity.this)
+                        .setMessage("تمسح كل الاختبارات المحفوظة؟")
+                        .setNegativeButton("لا", null)
+                        .setPositiveButton("امسح", new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface d, int w) {
+                                History.clear(HistoryActivity.this);
+                                reload();
+                            }
+                        }).show();
+            }
+        });
+        root.addView(clear, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 14, 6, 14, 14));
+
+        Ui.padStatusBar(head);
+        Ui.padNavBar(clear);
         reload();
+        return root;
+    }
+
+    private View fallback(Throwable t) {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Ui.BG);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setBackgroundColor(Ui.PRIMARY);
+        int p = Ui.dp(this, 14);
+        head.setPadding(p, p, p, p);
+        TextView back = Ui.text(this, "رجوع ›", 14, 0xFFCDE7E6, false);
+        back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
+        head.addView(back);
+        head.addView(Ui.text(this, "  سجل الاختبارات", 19, 0xFFFFFFFF, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(head);
+        TextView msg = Ui.text(this, "مش قادر أفتح السجل دلوقتي. اقفل الشاشة وافتحها تاني.", 14, Ui.TEXT2, false);
+        msg.setPadding(p, p, p, p);
+        root.addView(msg);
+        Ui.padStatusBar(head);
+        return root;
     }
 
     private void reload() {
-        items = History.list(this);
-        adapter.notifyDataSetChanged();
-        empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+        try {
+            items = History.list(this);
+            if (adapter != null) adapter.notifyDataSetChanged();
+            if (empty != null) empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+        } catch (Throwable t) { }
     }
 }

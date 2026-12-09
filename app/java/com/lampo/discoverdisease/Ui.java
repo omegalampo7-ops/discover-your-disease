@@ -213,6 +213,18 @@ public class Ui {
         return pb;
     }
 
+    /** شريط تقدم أفقي (0-100) بلون التطبيق. */
+    public static android.widget.ProgressBar progressBar(Context c) {
+        android.widget.ProgressBar pb = new android.widget.ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal);
+        pb.setMax(100);
+        pb.setProgress(0);
+        try {
+            pb.setProgressTintList(android.content.res.ColorStateList.valueOf(PRIMARY));
+            pb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(LINE));
+        } catch (Throwable e) { }
+        return pb;
+    }
+
     public static void rtl(View v) {
         v.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
     }

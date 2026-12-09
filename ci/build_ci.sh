@@ -17,7 +17,7 @@ rm -rf build && mkdir -p build/gen build/classes build/dex
 "$BT/aapt2" compile --dir res -o build/res.zip || exit 1
 "$BT/aapt2" link -o build/base.apk -I "$AJAR" --manifest AndroidManifest.xml \
     -R build/res.zip --java build/gen --min-sdk-version 21 --target-sdk-version 35 \
-    -A assets --auto-add-overlay || exit 1
+    -A assets -0 .bin --auto-add-overlay || exit 1
 java -jar ../ecj.jar -source 1.8 -target 1.8 -encoding UTF-8 -nowarn -bootclasspath "$AJAR" \
     -d build/classes $(find java build/gen -name '*.java') || exit 1
 "$BT/d8" --lib "$AJAR" --release --min-api 21 --output build/dex $(find build/classes -name '*.class') || exit 1

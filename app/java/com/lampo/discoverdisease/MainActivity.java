@@ -42,6 +42,8 @@ public class MainActivity extends Activity {
     private ListView list;
     private View loading;
     private TextView loadTxt;
+    private android.widget.ProgressBar loadBar;
+    private TextView loadPct;
     private LinearLayout catBar, quickBar;
     private static final String[] QUICK = {"سخونية", "كحة", "صداع", "وجع في البطن", "ترجيع", "إسهال",
             "دوخة", "تعب وإجهاد", "ضيق نفس", "وجع في المفاصل", "طفح جلدي", "رجفة"};
@@ -56,8 +58,15 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    store.load();
+                    store.load(new Store.Progress() {
+                        public void step(int pct, String label) { setLoadUi(pct, label); }
+                    });
+                    setLoadUi(90, "بجهز البحث…");
+                    store.ensureNorm();
+                    setLoadUi(100, "جاهز");
                     runOnUiThread(new Runnable() { public void run() { loading.setVisibility(View.GONE); refresh(); maybeDisclaimer(); } });
+                    store.ensureText();
+                    store.ensureHeavy();
                 } catch (final Exception e) {
                     runOnUiThread(new Runnable() {
                         public void run() {
@@ -67,6 +76,19 @@ public class MainActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    /** تحديث شاشة التحميل من أي thread. */
+    private void setLoadUi(final int pct, final String label) {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                try {
+                    if (loadBar != null) loadBar.setProgress(pct);
+                    if (loadPct != null) loadPct.setText(Ui.arNum(pct) + "٪");
+                    if (loadTxt != null && label != null && label.length() > 0) loadTxt.setText(label);
+                } catch (Throwable t) { }
+            }
+        });
     }
 
     private void buildUi() {
@@ -238,8 +260,16 @@ public class MainActivity extends Activity {
         loadBox.addView(Ui.spinner(this), new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42)));
         loadTxt = Ui.text(this, "بنجهز الفهرس… أول مرة بس، خد ثانية.", 15, Ui.TEXT2, false);
         loadTxt.setGravity(Gravity.CENTER);
-        loadTxt.setPadding(0, Ui.dp(this, 12), 0, 0);
+        loadTxt.setPadding(Ui.dp(this, 24), Ui.dp(this, 12), Ui.dp(this, 24), 0);
         loadBox.addView(loadTxt);
+        loadBar = Ui.progressBar(this);
+        LinearLayout.LayoutParams lbp = new LinearLayout.LayoutParams(Ui.dp(this, 180), Ui.dp(this, 8));
+        lbp.setMargins(0, Ui.dp(this, 14), 0, 0);
+        loadBox.addView(loadBar, lbp);
+        loadPct = Ui.text(this, "٠٪", 12, Ui.TEXT2, false);
+        loadPct.setGravity(Gravity.CENTER);
+        loadPct.setPadding(0, Ui.dp(this, 6), 0, 0);
+        loadBox.addView(loadPct);
         loading = loadBox;
 
         android.widget.FrameLayout content = new android.widget.FrameLayout(this);

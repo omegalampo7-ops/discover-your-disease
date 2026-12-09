@@ -1,27 +1,18 @@
 package com.lampo.discoverdisease;
 
 import android.content.Context;
-import android.content.SharedPreferences;
-import android.database.Cursor;
-import android.database.sqlite.SQLiteDatabase;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.zip.GZIPInputStream;
 
 /**
- * الفهرس الأوفلاين: قاعدة SQLite جوّه الـAPK، وبنقرا منها بالاستعلام وقت الحاجة.
+ * الفهرس الأوفلاين: ملف ثنائي مُسبق البناء جوّه الـAPK، بيتقرا بالبايت على طول.
  *
- * مفيش تحميل لكل حاجة في الذاكرة وقت الفتح: الشاشة الأولى بتظهر بعد استعلام صغير،
- * والأعراض بتتجاب صفحة صفحة، والأمراض المرتبطة بتتحسب لما تدوس «شوف النتيجة».
- * البحث بيستخدم أعمدة مطبّعة (ar_n / en_n / syn_n) متحسوبة وقت بناء الفهرس،
- * فمفيش تطبيع نص وقت التشغيل.
+ * مفيش نسخ ولا فك ضغط ولا بناء وقت التشغيل، ومفيش تحميل لكل حاجة في الذاكرة:
+ * الفتح بيقرا شجرة الأعراض (أرقام) بس، والقائمة بتتجاب صفحة صفحة، والأمراض
+ * المرتبطة بتتحسب وقت ما تدوس «شوف النتيجة».
  */
 public class Store {
 
@@ -39,11 +30,11 @@ public class Store {
     }
 
     public static class Disease {
-        public int id, n, kind;   // kind: 1 = حالة شائعة (Wikidata), 0 = مرض نادر/وراثي موثّق (HPO)
+        public int id, n, kind;
         public String en, ar, src, ext;
         public String label() { return ar == null || ar.isEmpty() ? en : ar; }
         public boolean common() { return kind == 1; }
-        public String kindLabel() { return kind == 1 ? "حالة شائعة" : "نوع نادر"; }
+        public String kindLabel() { return kind == 1 ? "حالة شائعة" : "نوع مريض"; }
         public String srcLabel() {
             if ("WD".equals(src)) return "حالات شائعة — ويكيداتا";
             if ("CDC".equals(src)) return "CDC (ملك عام)";
@@ -72,9 +63,9 @@ public class Store {
     public static class Res {
         public int did;
         public Disease d;
-        public double score;   // 0..1 weighted match
-        public int matched;    // how many chosen symptoms the disease has
-        public Map<Integer, Integer> detail = new HashMap<Integer, Integer>(); // termId -> freq percent (-1 unknown)
+        public double score;
+        public int matched;
+        public Map<Integer, Integer> detail = new HashMap<Integer, Integer>();
     }
 
     private static Store inst;
@@ -84,78 +75,100 @@ public class Store {
     }
 
     private final Context ctx;
-    private SQLiteDatabase db;
+    private Bin bin;
     public Map<String, String> meta = new HashMap<String, String>();
-    /** true بعد ما الفهرس كله بقى جاهز — الشاشات بتستنى عليه بدل ما تفترض من meta. */
     public volatile boolean ready = false;
     public int nTerms, nDis;
-    private int[] termCat, termNdis, termParent;
-    private boolean[] termSel;
+    private int[] parent, cat, ndis, nameOff, enOff, normOff, order, termOrder, tStart, dStart, dNameOff, dArOff, dExtOff, dSrcOff, dNormOff, dN;
+    private byte[] flags, dKind;
     private int[] kidStart, kidList;
-    private final Map<Integer, String> nameCache = new HashMap<Integer, String>();
+    private String[] termNorm;      // نصوص البحث المطبّعة لكل عرض
+    private boolean textLoaded = false;
     public List<Cat> cats = new ArrayList<Cat>();
     public List<Term> redFlags = new ArrayList<Term>();
     public List<String> redNotes = new ArrayList<String>();
+    private final Map<Integer, String> nameCache = new HashMap<Integer, String>();
 
     private Store(Context c) { ctx = c; }
 
-    public synchronized void load() throws Exception {
-        if (db != null) return;
-        SharedPreferences sp = ctx.getSharedPreferences("store", 0);
-        File f = new File(ctx.getFilesDir(), "disease.db");
-        String want = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
-        if (!f.exists() || !want.equals(sp.getString("v", ""))) {
-            copyAsset(f);
-            sp.edit().putString("v", want).commit();
-        }
-        db = SQLiteDatabase.openDatabase(f.getPath(), null, SQLiteDatabase.OPEN_READONLY);
-        Cursor m = db.rawQuery("SELECT key, value FROM meta", null);
-        while (m.moveToNext()) meta.put(m.getString(0), m.getString(1));
-        m.close();
+    /** تقدّم التحميل: الشاشة بتعرضه عشان مفيش لحظة شاشة فاضية. */
+    public interface Progress { void step(int pct, String label); }
 
-        Cursor c1 = db.rawQuery("SELECT count(*) FROM dis WHERE enabled=1", null);
-        if (c1.moveToFirst()) nDis = c1.getInt(0);
-        c1.close();
-        Cursor c2 = db.rawQuery("SELECT max(id) FROM terms", null);
-        if (c2.moveToFirst()) nTerms = c2.getInt(0);
-        c2.close();
+    public void load() throws Exception { load(null); }
 
-        // شجرة الأعراض: أرقام بس (بدون أي نصوص) — عشان الفتح يبقى سريع
-        termCat = new int[nTerms + 1];
-        termNdis = new int[nTerms + 1];
-        termParent = new int[nTerms + 1];
-        termSel = new boolean[nTerms + 1];
-        Cursor t = db.rawQuery("SELECT id, cat, ndis, parent, selectable FROM terms", null);
-        while (t.moveToNext()) {
-            int id = t.getInt(0);
-            if (id < 1 || id > nTerms) continue;
-            termCat[id] = t.getInt(1);
-            termNdis[id] = t.getInt(2);
-            termParent[id] = t.getInt(3);
-            termSel[id] = t.getInt(4) == 1;
-        }
-        t.close();
+    public synchronized void load(Progress p) throws Exception {
+        if (bin != null) { if (p != null) p.step(100, "جاهز"); return; }
+        if (p != null) p.step(8, "بفتح ملف الفهرس…");
+        Bin b = new Bin(ctx, "idx.bin");
+        int nT = b.nTerms, nD = b.nDis;
+        if (p != null) p.step(28, "بقرا شجرة الأعراض…");
+        int[] par = b.ints(Bin.S_PARENT, nT);
+        int[] ctl = b.ints(Bin.S_CAT, nT);
+        int[] ndl = b.ints(Bin.S_NDIS, nT);
+        byte[] flg = b.bytes(Bin.S_FLAGS, 0, nT);
+        int[] noff = b.ints(Bin.S_NAME_OFF, nT);
+        int[] eoff = b.ints(Bin.S_EN_OFF, nT);
+        int[] xoff = b.ints(Bin.S_NORM_OFF, nT);
+        int[] ord = b.ints(Bin.S_ORDER, b.nRows);
+        int nSel = 0;
+        for (int i = 1; i < nT; i++) if ((flg[i] & 1) != 0) nSel++;
+        int[] tord = b.ints(Bin.S_TORDER, nSel);
+        int[] ts = b.ints(Bin.S_TSTART, nT + 1);
+        int[] ds = b.ints(Bin.S_DSTART, nD + 1);
+        int[] dno = b.ints(Bin.S_DNAME_OFF, nD);
+        int[] dao = b.ints(Bin.S_DAR_OFF, nD);
+        int[] deo = b.ints(Bin.S_DEXT_OFF, nD);
+        int[] dso = b.ints(Bin.S_DSRC_OFF, nD);
+        int[] dno2 = b.ints(Bin.S_DNORM_OFF, nD);
+        int[] dn = b.ints(Bin.S_DN, nD);
+        byte[] dk = b.bytes(Bin.S_DKIND, 0, nD);
 
-        Cursor cc = db.rawQuery("SELECT id, ar, en, n FROM cats ORDER BY id", null);
-        while (cc.moveToNext()) {
+        if (p != null) p.step(58, "بجهز التصنيفات…");
+        bin = b;
+        nTerms = nT - 1;
+        nDis = nD - 1;
+        parent = par; cat = ctl; ndis = ndl; flags = flg;
+        nameOff = noff; enOff = eoff; normOff = xoff;
+        order = ord; termOrder = tord; tStart = ts; dStart = ds;
+        dNameOff = dno; dArOff = dao; dExtOff = deo; dSrcOff = dso; dNormOff = dno2; dN = dn; dKind = dk;
+
+        // cats
+        int nCats = b.nCats;
+        int[] cid = b.ints(Bin.S_CAT_ID, nCats);
+        int[] cn = b.ints(Bin.S_CAT_N, nCats);
+        int[] car = b.ints(Bin.S_CAT_AR, nCats);
+        int[] cen = b.ints(Bin.S_CAT_EN, nCats);
+        for (int i = 0; i < nCats; i++) {
             Cat c = new Cat();
-            c.id = cc.getInt(0); c.ar = cc.getString(1); c.en = cc.getString(2); c.n = cc.getInt(3);
+            c.id = cid[i]; c.n = cn[i];
+            c.ar = b.str(Bin.S_CAT_BLOB, car[i]);
+            c.en = b.str(Bin.S_CAT_BLOB, cen[i]);
             cats.add(c);
         }
-        cc.close();
 
-        Cursor cr = db.rawQuery("SELECT hp, title, note FROM red", null);
-        while (cr.moveToNext()) {
-            Term tt = byHp(cr.getString(0));
-            if (tt != null) { redFlags.add(tt); redNotes.add(cr.getString(2)); }
+        // meta
+        int nM = b.nMeta;
+        int[] mk = b.ints(Bin.S_META_K, nM);
+        int[] mv = b.ints(Bin.S_META_V, nM);
+        for (int i = 0; i < nM; i++) {
+            meta.put(b.str(Bin.S_META_BLOB, mk[i]), b.str(Bin.S_META_BLOB, mv[i]));
         }
-        cr.close();
 
+        // red flags
+        int nR = b.nRed;
+        int[] rt = b.ints(Bin.S_RED_TERM, nR);
+        int[] rn = b.ints(Bin.S_RED_NOTE, nR);
+        for (int i = 0; i < nR; i++) {
+            Term t = term(rt[i]);
+            if (t != null) { redFlags.add(t); redNotes.add(b.str(Bin.S_RED_BLOB, rn[i])); }
+        }
+
+        if (p != null) p.step(72, "برتب الشجرة…");
         // children CSR
         int[] kidCount = new int[nTerms + 2];
         for (int id = 1; id <= nTerms; id++) {
-            int p = termParent[id];
-            if (p > 0 && p <= nTerms) kidCount[p]++;
+            int pa = parent[id];
+            if (pa > 0 && pa <= nTerms) kidCount[pa]++;
         }
         kidStart = new int[nTerms + 2];
         int acc = 0;
@@ -163,123 +176,155 @@ public class Store {
         kidList = new int[acc];
         int[] fill = new int[nTerms + 2];
         for (int id = 1; id <= nTerms; id++) {
-            int p = termParent[id];
-            if (p > 0 && p <= nTerms) {
-                kidList[kidStart[p] + fill[p]] = id;
-                fill[p]++;
+            int pa = parent[id];
+            if (pa > 0 && pa <= nTerms) {
+                kidList[kidStart[pa] + fill[pa]] = id;
+                fill[pa]++;
             }
         }
         ready = true;
+        if (p != null) p.step(82, "بجهز البحث…");
     }
 
-    private void copyAsset(File out) throws Exception {
-        InputStream in = new GZIPInputStream(ctx.getAssets().open("disease.db.gz"), 1 << 16);
-        OutputStream os = new FileOutputStream(out);
-        byte[] buf = new byte[1 << 16];
-        int r;
-        while ((r = in.read(buf)) > 0) os.write(buf, 0, r);
-        os.close();
-        in.close();
+    /** تحميل نصوص الأعراض مرة واحدة في الخلفية (بعد ما الشاشة تظهر). */
+    public void ensureText() {
+        try {
+            bin.loadBlob(Bin.S_NAME);
+            bin.loadBlob(Bin.S_EN);
+            textLoaded = true;
+        } catch (Throwable t) { }
     }
 
-    private Term readTerm(Cursor c) {
-        Term t = new Term();
-        t.id = c.getInt(0);
-        t.en = c.getString(1);
-        t.ar = c.getString(2);
-        t.syn = c.getString(3);
-        t.cat = c.getInt(4);
-        t.parent = c.getInt(5);
-        t.ndis = c.getInt(6);
-        t.selectable = c.getInt(7) == 1;
-        return t;
+    /** تحميل باقي الأقسام في الخلفية بعد ما الشاشة تظهر: التفاصيل والنتايج بتفتح على طول. */
+    public void ensureHeavy() {
+        try {
+            bin.loadBlob(Bin.S_DNAME);
+            bin.loadBlob(Bin.S_DAR);
+            bin.loadBlob(Bin.S_DEXT);
+            bin.loadBlob(Bin.S_DSRC);
+            bin.loadBlob(Bin.S_DNORM);
+            bin.loadBlob(Bin.S_TDIS);
+            bin.loadBlob(Bin.S_TFREQ);
+            bin.loadBlob(Bin.S_DTERM);
+            bin.loadBlob(Bin.S_DFREQ);
+        } catch (Throwable t) { }
     }
 
-    private static final String TERM_COLS = "SELECT id, en, ar, syn, cat, parent, ndis, selectable FROM terms";
+    /** تحميل نصوص البحث المطبّعة (البحث بيحتاجها). */
+    public synchronized void ensureNorm() {
+        if (termNorm != null || bin == null) return;
+        try {
+            byte[] blob = bin.loadBlob(Bin.S_NORM);
+            String[] out = new String[nTerms + 1];
+            for (int id = 1; id <= nTerms; id++) {
+                int off = normOff[id];
+                if (off < 0 || off >= blob.length) { out[id] = ""; continue; }
+                int end = off;
+                while (end < blob.length && blob[end] != 0) end++;
+                try { out[id] = new String(blob, off, end - off, "UTF-8"); } catch (Exception e) { out[id] = ""; }
+            }
+            termNorm = out;
+        } catch (Throwable t) { }
+    }
+
+    public boolean normReady() { return termNorm != null; }
 
     public Term term(int id) {
-        Cursor c = db.rawQuery(TERM_COLS + " WHERE id=?", new String[]{Integer.toString(id)});
-        Term t = c.moveToFirst() ? readTerm(c) : null;
-        c.close();
+        if (id < 1 || id > nTerms) return null;
+        Term t = new Term();
+        t.id = id;
+        t.parent = parent[id];
+        t.cat = cat[id];
+        t.ndis = ndis[id];
+        t.selectable = (flags[id] & 1) != 0;
+        t.ar = nameAr0(id);
+        t.en = nameEn0(id);
         return t;
+    }
+
+    private String nameAr0(int id) {
+        try { return bin.str(Bin.S_NAME, nameOff[id]); } catch (Throwable t) { return ""; }
+    }
+
+    private String nameEn0(int id) {
+        try { return bin.str(Bin.S_EN, enOff[id]); } catch (Throwable t) { return ""; }
     }
 
     public String nameAr(int id) {
         if (id < 1 || id > nTerms) return "";
         String v = nameCache.get(id);
         if (v != null) return v;
-        Cursor c = db.rawQuery("SELECT en, ar FROM terms WHERE id=?", new String[]{Integer.toString(id)});
-        String ar = null, en = null;
-        if (c.moveToFirst()) { en = c.getString(0); ar = c.getString(1); }
-        c.close();
-        String out = (ar != null && !ar.isEmpty()) ? ar : (en == null ? "" : en);
-        if (nameCache.size() > 4000) nameCache.clear();
-        nameCache.put(id, out);
-        return out;
+        String s = nameAr0(id);
+        if (s == null || s.isEmpty()) s = nameEn0(id);
+        if (nameCache.size() > 6000) nameCache.clear();
+        nameCache.put(id, s);
+        return s;
     }
 
     public String nameEn(int id) {
-        Cursor c = db.rawQuery("SELECT en FROM terms WHERE id=?", new String[]{Integer.toString(id)});
-        String out = "";
-        if (c.moveToFirst()) out = c.getString(0);
-        c.close();
-        return out == null ? "" : out;
+        if (id < 1 || id > nTerms) return "";
+        return nameEn0(id);
     }
 
     public Term byHp(String hp) {
-        Cursor c = db.rawQuery(TERM_COLS + " WHERE hp=?", new String[]{hp});
-        Term r = c.moveToFirst() ? readTerm(c) : null;
-        c.close();
-        return r;
+        // مبقتش مستخدمة: أعلام الخطر بقت بأرقامها في الفهرس
+        return null;
     }
 
-    /** صفحة من الأعراض المختارة القابلة للاختيار، الأعلى ارتباطاً بالأمراض الأول. */
-    public List<Term> page(String q, int cat, int offset, int limit) {
+    private boolean matches(int id, String nq, int cat0) {
+        if ((flags[id] & 1) == 0) return false;
+        if (cat0 > 0 && cat[id] != cat0) return false;
+        if (nq.length() == 0) return true;
+        String n = termNorm == null ? "" : termNorm[id];
+        return n != null && n.indexOf(nq) >= 0;
+    }
+
+    /** كل الأعراض المطابقة، بترتيب العرض: الأكثر شيوعاً في المصدر الأول، واللي اسمه يبدأ بالبحث قبل اللي جواه. */
+    private List<Integer> hits(String q, int cat0) {
+        ensureNorm();
         String nq = Core.norm(q == null ? "" : q);
-        StringBuilder sql = new StringBuilder(TERM_COLS);
-        sql.append(" WHERE selectable=1");
-        List<String> args = new ArrayList<String>();
-        if (cat > 0) { sql.append(" AND cat=?"); args.add(Integer.toString(cat)); }
-        if (!nq.isEmpty()) {
-            sql.append(" AND (ar_n LIKE ? OR en_n LIKE ? OR syn_n LIKE ?)");
-            String like = "%" + nq + "%";
-            args.add(like); args.add(like); args.add(like);
+        List<Integer> out = new ArrayList<Integer>();
+        if (termOrder == null) return out;
+        for (int i = 0; i < termOrder.length; i++) {
+            int id = termOrder[i];
+            if (matches(id, nq, cat0)) out.add(id);
         }
-        sql.append(" ORDER BY ndis DESC LIMIT ? OFFSET ?");
-        args.add(Integer.toString(limit));
-        args.add(Integer.toString(offset));
-        List<Term> out = new ArrayList<Term>();
-        Cursor c = db.rawQuery(sql.toString(), args.toArray(new String[args.size()]));
-        while (c.moveToNext()) out.add(readTerm(c));
-        c.close();
+        if (nq.length() > 0 && out.size() > 1) {
+            final String fq = nq;
+            java.util.Collections.sort(out, new java.util.Comparator<Integer>() {
+                public int compare(Integer a, Integer b) {
+                    String na = termNorm == null ? "" : termNorm[a];
+                    String nb = termNorm == null ? "" : termNorm[b];
+                    boolean sa = na != null && na.startsWith(fq);
+                    boolean sb = nb != null && nb.startsWith(fq);
+                    if (sa != sb) return sa ? -1 : 1;
+                    if (ndis[a] != ndis[b]) return ndis[b] - ndis[a];
+                    return Core.compareNames(nameAr(a), nameAr(b));
+                }
+            });
+        }
         return out;
     }
 
-    public List<Term> search(String q, int cat, int limit) {
-        return page(q, cat, 0, limit > 0 ? limit : 100000);
+    /** صفحة من الأعراض القابلة للاختيار. */
+    public List<Term> page(String q, int cat0, int offset, int limit) {
+        List<Integer> all = hits(q, cat0);
+        List<Term> out = new ArrayList<Term>();
+        int from = Math.max(0, offset);
+        for (int i = from; i < all.size() && out.size() < limit; i++) out.add(term(all.get(i)));
+        return out;
     }
 
-    /** كام عرض مطابق للبحث ده (بدون تحميلهم). */
-    public int countMatches(String q, int cat) {
-        String nq = Core.norm(q == null ? "" : q);
-        StringBuilder sql = new StringBuilder("SELECT count(*) FROM terms WHERE selectable=1");
-        List<String> args = new ArrayList<String>();
-        if (cat > 0) { sql.append(" AND cat=?"); args.add(Integer.toString(cat)); }
-        if (!nq.isEmpty()) {
-            sql.append(" AND (ar_n LIKE ? OR en_n LIKE ? OR syn_n LIKE ?)");
-            String like = "%" + nq + "%";
-            args.add(like); args.add(like); args.add(like);
-        }
-        Cursor c = db.rawQuery(sql.toString(), args.toArray(new String[args.size()]));
-        int n = 0;
-        if (c.moveToFirst()) n = c.getInt(0);
-        c.close();
-        return n;
+    public List<Term> search(String q, int cat0, int limit) {
+        return page(q, cat0, 0, limit > 0 ? limit : 100000);
     }
 
-    public int countWhere(int cat) { return countMatches("", cat); }
+    public int countMatches(String q, int cat0) {
+        return hits(q, cat0).size();
+    }
 
-    /** All term ids at or below the given term in the ontology. */
+    public int countWhere(int cat0) { return countMatches("", cat0); }
+
     public List<Integer> descendants(int root) {
         List<Integer> out = new ArrayList<Integer>();
         if (root < 1 || root > nTerms) return out;
@@ -304,7 +349,7 @@ public class Store {
         double[] w = new double[sel.length];
         double wsum = 0;
         for (int i = 0; i < sel.length; i++) {
-            w[i] = Core.weight(nDis, termNdis[sel[i]]);
+            w[i] = Core.weight(nDis, ndis[sel[i]]);
             wsum += w[i];
         }
         Map<Integer, Res> acc = new HashMap<Integer, Res>();
@@ -322,10 +367,9 @@ public class Store {
         for (Res r : acc.values()) r.score = Core.score(r.score, wsum);
         out.addAll(acc.values());
         lastTotal = out.size();
-        Map<Integer, Disease> dm = diseasesFor(out);
         List<Res> all = new ArrayList<Res>();
         for (Res r : out) {
-            r.d = dm.get(r.did);
+            r.d = disease(r.did);
             if (r.d != null) all.add(r);
         }
         java.util.Collections.sort(all, new java.util.Comparator<Res>() {
@@ -337,124 +381,113 @@ public class Store {
         return new ArrayList<Res>(all.subList(0, keep));
     }
 
-    /** أعلى تكرار لكل مرض بيحتوي العرض ده أو أي عرض تحته في الشجرة. */
+    /**
+     * أعلى تكرار لكل مرض بيحتوي العرض ده أو أي عرض تحته في الشجرة.
+     * المصدر بيربط الأمراض بأعراض محددة، فالعرض العام لازم يشمل كل اللي تحته.
+     */
     private Map<Integer, Integer> bestForTerm(int termId) {
         Map<Integer, Integer> best = new HashMap<Integer, Integer>();
-        List<Integer> ds = descendants(termId);
-        StringBuilder in = new StringBuilder();
-        for (int i = 0; i < ds.size(); i++) {
-            if (i > 0) in.append(',');
-            in.append(ds.get(i));
+        if (termId < 1 || termId > nTerms) return best;
+        List<Integer> ids = descendants(termId);
+        byte[] db = bin.blob(Bin.S_TDIS);
+        byte[] fb = bin.blob(Bin.S_TFREQ);
+        for (int k = 0; k < ids.size(); k++) {
+            int t = ids.get(k);
+            int start = tStart[t];
+            int count = tStart[t + 1] - start;
+            if (count <= 0) continue;
+            try {
+                int[] dis = (db != null) ? Bin.ushortsOf(db, start, count) : bin.ushorts(Bin.S_TDIS, start, count);
+                int[] frq = (fb != null) ? Bin.int8sOf(fb, start, count) : bin.int8s(Bin.S_TFREQ, start, count);
+                for (int i = 0; i < count; i++) {
+                    Integer cur = best.get(dis[i]);
+                    if (cur == null || frq[i] > cur) best.put(dis[i], frq[i]);
+                }
+            } catch (Throwable e) { }
         }
-        if (in.length() == 0) return best;
-        Cursor c = db.rawQuery("SELECT dis, MAX(freq) FROM ann WHERE term IN (" + in + ") GROUP BY dis", null);
-        while (c.moveToNext()) best.put(c.getInt(0), c.getInt(1));
-        c.close();
         return best;
     }
 
-    /** Total matches before the display cap, so the screen can say how many were left out. */
     public int lastTotal;
 
-    private Map<Integer, Disease> diseasesFor(List<Res> list) {
-        Map<Integer, Disease> m = new HashMap<Integer, Disease>();
-        for (int i = 0; i < list.size(); i += 400) {
-            int end = Math.min(i + 400, list.size());
-            StringBuilder sb = new StringBuilder("SELECT id, en, ar, src, ext, n, kind FROM dis WHERE id IN (");
-            for (int j = i; j < end; j++) {
-                if (j > i) sb.append(",");
-                sb.append(list.get(j).did);
-            }
-            sb.append(")");
-            Cursor c = db.rawQuery(sb.toString(), null);
-            while (c.moveToNext()) {
-                Disease d = new Disease();
-                d.id = c.getInt(0); d.en = c.getString(1); d.ar = c.getString(2);
-                d.src = c.getString(3); d.ext = c.getString(4); d.n = c.getInt(5); d.kind = c.getInt(6);
-                m.put(d.id, d);
-            }
-            c.close();
-        }
-        return m;
-    }
+    private boolean disTextLoaded = false;
 
-    /** Diseases whose Arabic or English name contains the query (normalized match). */
-    public List<Disease> searchDiseases(String q, int limit) {
-        List<Disease> out = new ArrayList<Disease>();
-        String nq = Core.norm(q);
-        if (nq.isEmpty()) return out;
-        Cursor c = db.rawQuery(
-                "SELECT id, en, ar, src, ext, n, kind FROM dis WHERE enabled=1 AND (ar_n LIKE ? OR en_n LIKE ?) ORDER BY n DESC LIMIT ?",
-                new String[]{"%" + nq + "%", "%" + nq + "%", Integer.toString(limit)});
-        while (c.moveToNext()) {
-            Disease d = new Disease();
-            d.id = c.getInt(0); d.en = c.getString(1); d.ar = c.getString(2);
-            d.src = c.getString(3); d.ext = c.getString(4); d.n = c.getInt(5); d.kind = c.getInt(6);
-            out.add(d);
-        }
-        c.close();
-        return out;
+    /** نصوص الأمراض (الاسم/العربي/المصدر/اللينك) — بنحمّلها مرة واحدة عشان الدليل والنتايج ما يعملوش قراية لكل صف. */
+    private void ensureDiseaseText() {
+        if (disTextLoaded || bin == null) return;
+        try {
+            bin.loadBlob(Bin.S_DNAME);
+            bin.loadBlob(Bin.S_DAR);
+            bin.loadBlob(Bin.S_DEXT);
+            bin.loadBlob(Bin.S_DSRC);
+        } catch (Throwable t) { }
+        disTextLoaded = true;
     }
 
     public Disease disease(int id) {
-        Cursor c = db.rawQuery("SELECT id, en, ar, src, ext, n, kind FROM dis WHERE id=?", new String[]{Integer.toString(id)});
-        Disease d = null;
-        if (c.moveToFirst()) {
-            d = new Disease();
-            d.id = c.getInt(0); d.en = c.getString(1); d.ar = c.getString(2);
-            d.src = c.getString(3); d.ext = c.getString(4); d.n = c.getInt(5); d.kind = c.getInt(6);
-        }
-        c.close();
+        if (id < 1 || id > nDis) return null;
+        ensureDiseaseText();
+        Disease d = new Disease();
+        d.id = id;
+        d.n = dN[id];
+        d.kind = dKind[id];
+        try {
+            d.ar = bin.str(Bin.S_DAR, dArOff[id]);
+            d.en = bin.str(Bin.S_DNAME, dNameOff[id]);
+            d.src = bin.str(Bin.S_DSRC, dSrcOff[id]);
+            d.ext = bin.str(Bin.S_DEXT, dExtOff[id]);
+        } catch (Throwable t) { }
+        if (d.en == null) d.en = "";
         return d;
     }
 
     /** أعراض المرض من المصدر، الأعلى تكراراً الأول: {termId, freq, nameAr}. */
     public List<String[]> symptomsNamed(int did, int limit) {
         List<String[]> out = new ArrayList<String[]>();
-        Cursor c = db.rawQuery(
-                "SELECT a.term, a.freq, t.ar, t.en FROM ann a JOIN terms t ON t.id=a.term WHERE a.dis=? ORDER BY a.freq DESC, a.term ASC LIMIT ?",
-                new String[]{Integer.toString(did), Integer.toString(limit)});
-        while (c.moveToNext()) {
-            String ar = c.getString(2);
-            String en = c.getString(3);
-            out.add(new String[]{Integer.toString(c.getInt(0)), Integer.toString(c.getInt(1)),
-                    (ar != null && !ar.isEmpty()) ? ar : (en == null ? "" : en)});
-        }
-        c.close();
+        if (did < 1 || did > nDis) return out;
+        int start = dStart[did];
+        int count = dStart[did + 1] - start;
+        if (count <= 0) return out;
+        try {
+            int[] terms = bin.ushorts(Bin.S_DTERM, start, count);
+            int[] frq = bin.int8s(Bin.S_DFREQ, start, count);
+            Integer[] idx = new Integer[count];
+            for (int i = 0; i < count; i++) idx[i] = i;
+            final int[] f0 = frq;
+            final int[] t0 = terms;
+            java.util.Arrays.sort(idx, new java.util.Comparator<Integer>() {
+                public int compare(Integer a, Integer b) {
+                    if (f0[a] != f0[b]) return f0[b] - f0[a];
+                    return t0[a] - t0[b];
+                }
+            });
+            int n = Math.min(limit, count);
+            for (int i = 0; i < n; i++) {
+                int k = idx[i];
+                out.add(new String[]{Integer.toString(terms[k]), Integer.toString(frq[k]), nameAr(terms[k])});
+            }
+        } catch (Throwable t) { }
         return out;
     }
 
-    /** أعراض المرض نفسه من المصدر، الأعلى تكراراً الأول: {termId, freqPercent}. */
     public List<int[]> symptomsOf(int did, int limit) {
         List<int[]> out = new ArrayList<int[]>();
-        Cursor c = db.rawQuery("SELECT term, freq FROM ann WHERE dis=? ORDER BY freq DESC, term ASC LIMIT ?",
-                new String[]{Integer.toString(did), Integer.toString(limit)});
-        while (c.moveToNext()) out.add(new int[]{c.getInt(0), c.getInt(1)});
-        c.close();
+        List<String[]> named = symptomsNamed(did, limit);
+        for (String[] s : named) out.add(new int[]{Integer.parseInt(s[0]), Integer.parseInt(s[1])});
         return out;
     }
 
-    /** كل الأمراض المفعلة، مرتبة بالاسم اللي المستخدم بيقراه. كاش لشاشة دليل الأمراض. */
+    /** دليل الأمراض: كل الأمراض بترتيب أبجدي متحسوب وقت البناء. */
     private List<Disease> allDis;
-    private String[] allDisN;
 
     public synchronized List<Disease> allDiseases() {
         if (allDis != null) return allDis;
-        List<Disease> out = new ArrayList<Disease>();
-        Cursor c = db.rawQuery("SELECT id, en, ar, src, ext, n, kind FROM dis WHERE enabled=1", null);
-        while (c.moveToNext()) {
-            Disease dd = new Disease();
-            dd.id = c.getInt(0); dd.en = c.getString(1); dd.ar = c.getString(2);
-            dd.src = c.getString(3); dd.ext = c.getString(4); dd.n = c.getInt(5); dd.kind = c.getInt(6);
-            out.add(dd);
+        ensureDiseaseText();
+        List<Disease> out = new ArrayList<Disease>(order.length);
+        for (int i = 0; i < order.length; i++) {
+            Disease d = disease(order[i]);
+            if (d != null) out.add(d);
         }
-        c.close();
-        java.util.Collections.sort(out, new java.util.Comparator<Disease>() {
-            public int compare(Disease a, Disease b) { return Core.compareNames(a.label(), b.label()); }
-        });
-        String[] nm = new String[out.size()];
-        for (int i = 0; i < out.size(); i++) nm[i] = Core.norm(out.get(i).label()) + "\u0000" + Core.norm(out.get(i).en);
-        allDisN = nm;
         allDis = out;
         return allDis;
     }
@@ -464,17 +497,41 @@ public class Store {
         List<Disease> all = allDiseases();
         String nq = Core.norm(q == null ? "" : q);
         List<Disease> out = new ArrayList<Disease>();
-        for (int i = 0; i < all.size(); i++) {
-            if (nq.isEmpty() || allDisN[i].contains(nq)) {
+        if (nq.length() == 0) {
+            for (int i = 0; i < all.size(); i++) {
                 out.add(all.get(i));
+                if (limit > 0 && out.size() >= limit) break;
+            }
+            return out;
+        }
+        for (int i = 0; i < all.size(); i++) {
+            Disease d = all.get(i);
+            if (matchesDisease(d.id, nq)) {
+                out.add(d);
                 if (limit > 0 && out.size() >= limit) break;
             }
         }
         return out;
     }
 
-    public String freqLabel(int f) { return Core.freqLabel(f); }
+    private boolean matchesDisease(int id, String nq) {
+        try {
+            byte[] blob = bin.loadBlob(Bin.S_DNORM);
+            int off = dNormOff[id];
+            if (off < 0 || off >= blob.length) return false;
+            int end = off;
+            while (end < blob.length && blob[end] != 0) end++;
+            String s = new String(blob, off, end - off, "UTF-8");
+            return s.indexOf(nq) >= 0;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
 
-    /** مبقى مش محتاج: البحث بقى على أعمدة مطبّعة جوّه القاعدة. سايبها للتوافق. */
-    public void ensureNorm() { }
+    /** بحث بالاسم في صندوق البحث الرئيسي. */
+    public List<Disease> searchDiseases(String q, int limit) {
+        return filterAll(q, limit);
+    }
+
+    public String freqLabel(int f) { return Core.freqLabel(f); }
 }
