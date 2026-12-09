@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import android.widget.Toast;
 
 public class MainActivity extends Activity {
 
@@ -55,7 +56,7 @@ public class MainActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         public void run() {
                             loading.setVisibility(View.GONE);
-                            Ui.text(MainActivity.this, "مشكلة في تحميل الفهرس: " + e.getMessage(), 14, Ui.DANGER, false);
+                            Toast.makeText(MainActivity.this, "مشكلة في تحميل الفهرس: " + e.getMessage(), Toast.LENGTH_LONG).show();
                         }
                     });
                 }

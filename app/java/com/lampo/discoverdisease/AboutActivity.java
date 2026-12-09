@@ -17,6 +17,23 @@ public class AboutActivity extends Activity {
         getWindow().setStatusBarColor(Ui.PRIMARY);
         Store s = Store.get(this);
         int p = Ui.dp(this, 14);
+        if (s.meta.isEmpty()) {
+            final TextView waitTxt = Ui.text(this, "بنجهز الفهرس…", 15, Ui.TEXT2, false);
+            waitTxt.setGravity(Gravity.CENTER);
+            LinearLayout waitBox = new LinearLayout(this);
+            waitBox.setOrientation(LinearLayout.VERTICAL);
+            waitBox.setGravity(Gravity.CENTER);
+            waitBox.setBackgroundColor(Ui.BG);
+            waitBox.addView(waitTxt);
+            setContentView(waitBox);
+            new Thread(new Runnable() {
+                public void run() {
+                    try { s.load(); } catch (Exception e) { }
+                    runOnUiThread(new Runnable() { public void run() { recreate(); } });
+                }
+            }).start();
+            return;
+        }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);

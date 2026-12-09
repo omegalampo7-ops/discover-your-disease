@@ -34,6 +34,24 @@ public class ResultsActivity extends Activity {
         store = Store.get(this);
         sel = getIntent().getIntArrayExtra("sel");
         if (sel == null) sel = new int[0];
+        if (store.meta.isEmpty()) {
+            // النظام قفل التطبيق وفتح الشاشة دي على طول: لازم نحمّل الفهرس الأول
+            final TextView waitTxt = Ui.text(this, "بنجهز الفهرس…", 15, Ui.TEXT2, false);
+            waitTxt.setGravity(Gravity.CENTER);
+            LinearLayout waitBox = new LinearLayout(this);
+            waitBox.setOrientation(LinearLayout.VERTICAL);
+            waitBox.setGravity(Gravity.CENTER);
+            waitBox.setBackgroundColor(Ui.BG);
+            waitBox.addView(waitTxt);
+            setContentView(waitBox);
+            new Thread(new Runnable() {
+                public void run() {
+                    try { store.load(); } catch (Exception e) { }
+                    runOnUiThread(new Runnable() { public void run() { recreate(); } });
+                }
+            }).start();
+            return;
+        }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -54,12 +72,10 @@ public class ResultsActivity extends Activity {
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         root.addView(head);
 
-        // summary + emergency
-        ScrollView headScroll = new ScrollView(this);
+        // summary + emergency (header of the results list so everything scrolls together)
         LinearLayout headBox = new LinearLayout(this);
         headBox.setOrientation(LinearLayout.VERTICAL);
         headBox.setPadding(p, p, p, 0);
-        headScroll.addView(headBox);
 
         StringBuilder names = new StringBuilder();
         for (int i = 0; i < sel.length; i++) {
@@ -101,10 +117,9 @@ public class ResultsActivity extends Activity {
         note.addView(Ui.text(this, "النسبة تحت = قد إيه الأعراض اللي اخترتها شائعة في المرض ده حسب المصدر. مش احتمال إنك مصاب بيه.", 13, Ui.TEXT2, false));
         note.addView(Ui.text(this, "الترتيب: الأمراض اللي فيها كل أعراضك الأول. خد بالك إن أعراض عامة زي السخونية والتعب موجودة في آلاف الأمراض، فالعرض النادر هو اللي بيرجّح مرض عن مرض.", 13, Ui.TEXT2, false));
         headBox.addView(note, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
-        root.addView(headScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
         ListView list = new ListView(this);
         list.setDividerHeight(0);
+        list.addHeaderView(headBox, null, false);
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         loading = Ui.text(this, "بترتب الأمراض…", 14, Ui.TEXT2, false);
