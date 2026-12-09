@@ -299,7 +299,7 @@ public class Store {
         }
         java.util.Collections.sort(all, new java.util.Comparator<Res>() {
             public int compare(Res a, Res b) {
-                return a.d.label().compareToIgnoreCase(b.d.label());
+                return Core.compareNames(a.d.label(), b.d.label());
             }
         });
         int keep = Math.min(all.size(), 300);

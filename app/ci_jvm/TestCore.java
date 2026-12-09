@@ -70,6 +70,17 @@ public class TestCore {
         eq("freq 2", Core.freqLabel(2), "نادر");
         eq("freq unknown", Core.freqLabel(-1), "النسبة مش محددة في المصدر");
 
+        // --- ترتيب الأسماء المعروضة: العربي الأول، وبعدين الإنجليزي، وكل واحد أبجدي
+        eq("sort arabic before latin", Core.compareNames("إنفلونزا", "Zika") < 0, true);
+        eq("sort latin after arabic", Core.compareNames("Abnormal hair", "زكام") > 0, true);
+        eq("sort hamza as alef", Core.compareNames("ألم", "برد") < 0, true);
+        eq("sort arabic pair", Core.compareNames("برد", "سخونية") < 0, true);
+        eq("sort latin pair", Core.compareNames("Abnormal hair", "Methylcrotonyl-CoA") < 0, true);
+        eq("sort same", Core.compareNames("كحة", "كحة") == 0, true);
+        eq("sort case insensitive", Core.compareNames("abnormal", "Abnormal") == 0, true);
+        eq("isArabic arabic", Core.isArabic("كحة"), true);
+        eq("isArabic latin", Core.isArabic("Fever"), false);
+
         System.out.println("\n" + pass + " passed, " + fail + " failed");
         if (fail > 0) System.exit(1);
     }

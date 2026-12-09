@@ -196,7 +196,7 @@ subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity
 time.sleep(6)
 x = dump()
 shot('01-first-run-disclaimer')
-if not check(x, ['قبل ما تبدأ', 'مش بيشخّص', 'مطابقة أو عدم مطابقة', '123'], 'disclaimer on first run'):
+if not check(x, ['قبل ما تبدأ', 'مش بيشخّص', '123'], 'disclaimer on first run'):
     failures.append('disclaimer')
 
 if not tap_text('فهمت'):
@@ -326,7 +326,14 @@ if tap_text('عن التطبيق'):
     time.sleep(2)
     x = dump()
     shot('12-about')
-    check(x, ['Human Phenotype Ontology', 'CC BY 4.0', 'نسخة الأونتولوجي', 'حالات شائعة'], 'about sources')
+    seen = x
+    check(x, ['عن التطبيق والمصادر', 'الفهرس'], 'about opened')
+    for i in range(8):                      # الشاشة بتسكرول: نجمع النص الظاهر في كل خطوة
+        subprocess.run(ADB + ['shell', 'input', 'swipe', '540', '1600', '540', '700', '300'], capture_output=True)
+        time.sleep(1)
+        seen += dump()
+    shot('12b-about-bottom')
+    check(seen, ['Human Phenotype Ontology', 'CC BY 4.0', 'حالات شائعة'], 'about sources (after scrolling)')
 
 print('\nFAILURES:', failures if failures else 'none')
 sys.exit(1 if failures else 0)

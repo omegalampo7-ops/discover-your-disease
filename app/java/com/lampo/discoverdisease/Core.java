@@ -47,6 +47,30 @@ public final class Core {
         return idA - idB;
     }
 
+    /** True when the text contains Arabic letters (the app is Arabic-first, so those names come first). */
+    public static boolean isArabic(String s) {
+        if (s == null) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 0x0600 && c <= 0x06FF) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Alphabetical order of the name the user actually reads.
+     * Arabic names first (Arabic alphabetical order via norm, so hamza forms sort as alef),
+     * then English-only names. Within one script it is a plain alphabetical order.
+     */
+    public static int compareNames(String a, String b) {
+        boolean arA = isArabic(a), arB = isArabic(b);
+        if (arA != arB) return arA ? -1 : 1;
+        int c = norm(a).compareTo(norm(b));
+        if (c != 0) return c;
+        if (a == null) return b == null ? 0 : -1;
+        return a.compareToIgnoreCase(b);
+    }
+
     public static String freqLabel(int f) {
         if (f < 0) return "النسبة مش محددة في المصدر";
         if (f >= 100) return "موجود في كل الحالات";
