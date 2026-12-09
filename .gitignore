@@ -1,7 +1,2 @@
-app/build/
-out/
-shots/
-ecj.jar
-*.jks
-pass.txt
-local.properties
+__pycache__/
+*.pyc

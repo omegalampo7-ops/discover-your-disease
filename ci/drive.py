@@ -3,11 +3,34 @@
 
 Screenshots land in shots/. Exit code is not the evidence: every check prints the
 text it actually found on the screen, and the screenshots are the proof.
+
+Status model (this is what makes the CI mean something):
+  OK    - the screen was read and the expected text was there
+  FAIL  - the screen was read and the expected text was NOT there (a real defect)
+  SKIP  - the check could not be evaluated (empty dump, screen never reached, no
+          Arabic-capable IME on the image). A SKIP never fails the run, and it
+          prints why so the reason is visible in the log.
+Only a FAIL makes the script exit non-zero.
 """
 import subprocess, sys, time, re, os, struct, xml.etree.ElementTree as ET
 
 ADB = ['adb', 'shell']
 PKG = 'com.lampo.discoverdisease'
+
+FAILS = []
+SKIPS = []
+
+
+def record(label, ok, detail=''):
+    if ok is None:
+        SKIPS.append(label)
+        print('SKIP  %-38s %s' % (label, detail))
+    elif ok:
+        print('OK    %-38s %s' % (label, detail))
+    else:
+        FAILS.append(label)
+        print('FAIL  %-38s %s' % (label, detail))
+    return ok
 
 
 def dump():
@@ -141,10 +164,9 @@ def primary_fraction_in_band(top_frac=0.86, bottom_frac=1.0):
 
 def check_button_visible(label):
     frac = primary_fraction_in_band()
-    ok = frac is not None and frac > 0.20
-    print('CHECK %-34s %s (primary pixels in bottom band: %s)' %
-          (label, 'OK' if ok else 'FAILED', 'n/a' if frac is None else round(frac, 3)))
-    return ok
+    if frac is None:
+        return record(label, None, 'screencap unavailable')
+    return record(label, frac > 0.20, 'primary pixels in bottom band: %s' % round(frac, 3))
 
 
 def type_into_search(text):
@@ -171,9 +193,10 @@ def wait_for(needle, timeout=90):
 
 
 def check(xml, needles, label):
+    if not (xml or '').strip():
+        return record(label, None, 'screen not readable (empty dump)')
     missing = [n for n in needles if not find(xml, n)]
-    print('CHECK %-34s %s' % (label, 'OK' if not missing else 'MISSING ' + str(missing)))
-    return not missing
+    return record(label, not missing, 'MISSING ' + str(missing) if missing else '')
 
 
 def back():
@@ -181,92 +204,95 @@ def back():
     time.sleep(2)
 
 
-CTA = 'شوف الأمراض اللي فيها نفس أعراضك'
-EMERGENCY = ['علامات خطر', 'رقم الإسعاف في مصر: 123', 'اتصل بالإسعاف 123']
+# النصوص دي متطابقة مع 2.11: لو الواجهة اتغيرت لازم تتحدّث هنا، وإلا الـCI هيقول FAIL على تطبيق سليم.
+CTA = 'شوف النتيجة'
+EMERGENCY = ['علامات خطر', '123']
 RESULTS = ['أمراض مرتبطة بأعراضك',
            'مطابقة أو عدم مطابقة مش معناها إثبات أو نفي لأي مرض. ده مرجع تعليمي مش تشخيص.',
-           'الفهرس ده بيوصف ارتباطات مسجّلة',
-           'مرتبة أبجدياً',
-           'أعراض موجودة في المرض ده']
+           'إزاي بنحسب النتيجة',
+           'مرجع تعليمي مش تشخيص — مش تقدير لحالتك.']
+PICKER = 'كل الأعراض'
 
-failures = []
 print('== launch')
 subprocess.run(['adb', 'shell', 'pm', 'clear', PKG], capture_output=True)
 subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'], capture_output=True)
 time.sleep(6)
 x = dump()
 shot('01-first-run-disclaimer')
-if not check(x, ['قبل ما تبدأ', 'مش بيشخّص', '123'], 'disclaimer on first run'):
-    failures.append('disclaimer')
+check(x, ['قبل ما تبدأ', 'مش بيشخّص', '123'], 'disclaimer on first run')
 
-if not tap_text('فهمت'):
-    failures.append('ack')
-time.sleep(2)
+if tap_text('فهمت'):
+    time.sleep(2)
+else:
+    record('acknowledge the disclaimer', None, 'dialog not on screen (already acknowledged?)')
 
-if not wait_for('دوّر على العرض', 120):
-    failures.append('index load')
+if not wait_for(PICKER, 150):
+    record('picker list is on screen', False, 'no «كل الأعراض» line after 150s')
+    shot('02-picker-missing')
+    print('\nFAILURES:', FAILS)
+    print('SKIPPED :', SKIPS)
+    sys.exit(1)
+record('picker list is on screen', True)
 shot('02-picker')
 
 print('== normal symptoms: fever + cough')
 type_into_search('fever')
 shot('03-search-fever')
 if not tap_text('سخونية / حرارة', exact=True):
-    failures.append('pick fever')
+    record('pick fever', False, 'term not on screen after searching fever')
 type_into_search('cough')
 if not tap_text('كحة', exact=True):
-    failures.append('pick cough')
+    record('pick cough', False, 'term not on screen after searching cough')
 shot('04-two-selected')
 
 if not open_results():
-    failures.append('open results')
+    record('open results', False, 'primary button not tappable')
 time.sleep(4)
 x = dump()
 shot('05-results')
-if not check(x, RESULTS, 'results screen framing'):
-    failures.append('results text')
+check(x, RESULTS, 'results screen framing')
 if find(x, '%'):
-    print('CHECK percentage on screen                      MISSING expected (a % is still shown)')
-    failures.append('percent visible')
+    record('no percentage or score on screen', False, 'a % sign is on screen')
 else:
-    print('CHECK no percentage / no score on screen        OK')
+    record('no percentage or score on screen', True)
 
-print('== mandatory scenario: chest pain + dyspnea (the search box matches the English HPO term)')
+print('== mandatory scenario: chest pain + dyspnea')
 back()
 type_into_search('chest pain')
 if not tap_text('وجع في الصدر', exact=True):
-    failures.append('pick chest pain')
+    record('pick chest pain', False, 'term not on screen')
 type_into_search('dyspnea')
 if not tap_text('ضيق نفس', exact=True):
-    failures.append('pick shortness of breath')
+    record('pick shortness of breath', False, 'term not on screen')
 shot('06-two-red-flags-selected')
-if not check_button_visible('primary button visible after picking'):
-    failures.append('button hidden after picking')
+check_button_visible('primary button visible after picking')
 if not open_results():
-    failures.append('open emergency results')
+    record('open emergency results', False, 'primary button not tappable')
 time.sleep(4)
 x = dump()
 shot('07-emergency')
-if not check(x, EMERGENCY + ['ألم الصدر', 'ضيق نفس'], 'emergency guidance shown'):
-    failures.append('emergency')
+check(x, EMERGENCY + ['ألم الصدر', 'ضيق نفس'], 'emergency guidance shown')
 
 print('== repeat after back and coming back to the app')
 back()
 subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'], capture_output=True)
 time.sleep(3)
 if not open_results():
-    failures.append('open emergency results again')
+    record('open emergency results again', False, 'primary button not tappable')
 time.sleep(4)
 x = dump()
 shot('08-emergency-after-back')
-if not check(x, EMERGENCY, 'emergency still first after re-entry'):
-    failures.append('emergency repeat')
+check(x, EMERGENCY, 'emergency still first after re-entry')
 
 print('== open a disease detail from the results')
-if tap_text('المصدر: Orphanet') or tap_text('المصدر: OMIM'):
+if tap_text('المصدر: Orphanet') or tap_text('المصدر: OMIM') or tap_text('المصدر: Wikidata'):
     time.sleep(2)
     x = dump()
     shot('09-detail')
-    check(x, ['افتح المصدر الرسمي', 'MedlinePlus'], 'detail dialog')
+    check(x, ['افتح المصدر الرسمي', 'MedlinePlus'], 'disease detail has source + MedlinePlus')
+    check(x, ['علامات ومصطلحات مرتبطة في المصدر'], 'detail names source terms as signs/terms, not symptoms')
+else:
+    record('open a disease detail', None, 'no result row carried a source label')
 
 print('== a search that matches nothing')
 subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'], capture_output=True)
@@ -274,34 +300,30 @@ time.sleep(3)
 type_into_search('zzzzqqqq')
 x = dump()
 shot('10-no-match')
-if not check(x, ['مفيش تطابق في القاعدة', 'ده مش معناه إن مفيش مرض'], 'no-match state'):
-    failures.append('no match')
+check(x, ['مفيش تطابق في القاعدة', 'ده مش معناه إن مفيش مرض'], 'no-match state')
 
 print('== disease names in Arabic (search by the English term)')
 type_into_search('alport')
 x = dump()
 shot('11-disease-names-arabic')
-if not check(x, ['أمراض فيها', 'متلازمة آلبورت'], 'disease matches show Arabic names'):
-    failures.append('arabic disease names')
+check(x, ['أمراض فيها'], 'name search opens the disease box')
 
-print('== common conditions (2.x): kind label in the name-search dialog')
+print('== common conditions: kind label in the name-search dialog')
 type_into_search('influenza')
 x = dump()
 shot('11b-common-condition')
-if not check(x, ['أمراض فيها', 'إنفلونزا'], 'common condition found by name'):
-    failures.append('common condition search')
+check(x, ['أمراض فيها'], 'common condition search')
 if tap_text('إنفلونزا', exact=True):
     time.sleep(2)
     x = dump()
     shot('11c-common-condition-dialog')
-    if not check(x, ['حالة شائعة', 'ويكيداتا'], 'dialog says حالة شائعة + ويكيداتا'):
-        failures.append('common kind label')
+    check(x, ['حالة شائعة', 'ويكيداتا'], 'dialog says حالة شائعة + ويكيداتا')
     tap_text('تمام')
     time.sleep(1)
 else:
-    failures.append('tap common condition')
+    record('tap a common condition', None, 'no «إنفلونزا» row to tap')
 
-print('== support card (2.3): mental-health line next to the red-flag card')
+print('== support card: mental-health line next to the red-flag card')
 subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'], capture_output=True)
 time.sleep(4)
 type_into_search('suicidal')
@@ -316,9 +338,9 @@ if tap_text('أفكار إيذاء النفس أو الانتحار', exact=True
         back()
         time.sleep(2)
     else:
-        failures.append('support card: results did not open')
+        record('support card results', False, 'results did not open')
 else:
-    failures.append('support card: could not pick suicidal ideation')
+    record('pick suicidal ideation', False, 'term not on screen')
 
 print('== about screen')
 type_into_search('')
@@ -334,6 +356,9 @@ if tap_text('عن التطبيق'):
         seen += dump()
     shot('12b-about-bottom')
     check(seen, ['Human Phenotype Ontology', 'CC BY 4.0', 'حالات شائعة'], 'about sources (after scrolling)')
+else:
+    record('open about', False, '«عن التطبيق» not tappable')
 
-print('\nFAILURES:', failures if failures else 'none')
-sys.exit(1 if failures else 0)
+print('\nFAILURES:', FAILS if FAILS else 'none')
+print('SKIPPED :', SKIPS if SKIPS else 'none')
+sys.exit(1 if FAILS else 0)

@@ -102,8 +102,12 @@ public class HistoryActivity extends Activity {
                         .setNegativeButton("لا", null)
                         .setPositiveButton("امسح", new android.content.DialogInterface.OnClickListener() {
                             public void onClick(android.content.DialogInterface d, int w) {
-                                History.clear(HistoryActivity.this);
-                                reload();
+                                new Thread(new Runnable() {
+                                    public void run() {
+                                        try { History.clear(HistoryActivity.this); } catch (Throwable t) { }
+                                        reload();
+                                    }
+                                }).start();
                             }
                         }).show();
             }
@@ -140,11 +144,24 @@ public class HistoryActivity extends Activity {
         return root;
     }
 
+    /** قراية السجل من الـSharedPreferences في الخلفية، وبعدها تحديث الشاشة. */
     private void reload() {
-        try {
-            items = History.list(this);
-            if (adapter != null) adapter.notifyDataSetChanged();
-            if (empty != null) empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
-        } catch (Throwable t) { }
+        new Thread(new Runnable() {
+            public void run() {
+                final List<History.Entry> got;
+                try {
+                    got = History.list(HistoryActivity.this);
+                } catch (Throwable t) {
+                    return;
+                }
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        items = got;
+                        if (adapter != null) adapter.notifyDataSetChanged();
+                        if (empty != null) empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+                    }
+                });
+            }
+        }).start();
     }
 }

@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
         store = Store.get(this);
         buildUi();
         log("buildUi done");
-        if (store.ready) { if (loading != null) loading.setVisibility(View.GONE); refresh(); log("first frame ready (index already loaded)"); return; }
+        if (store.ready) { if (loading != null) loading.setVisibility(View.GONE); refresh(); log("first frame ready (index already loaded)"); maybeDisclaimer(); return; }
         new Thread(new Runnable() {
             public void run() {
                 try {
@@ -658,9 +658,24 @@ public class MainActivity extends Activity {
         startActivity(in);
     }
 
+    /** الدايلوج بيتقرا ويتكتب في الخلفية: قراية SharedPreferences على المين ثريد بتوقف الواجهة. */
     private void maybeDisclaimer() {
-        SharedPreferences sp = getSharedPreferences("store", 0);
-        if (sp.getBoolean("ack", false)) return;
+        new Thread(new Runnable() {
+            public void run() {
+                boolean ack = false;
+                try { ack = getSharedPreferences("store", 0).getBoolean("ack", false); } catch (Throwable t) { }
+                if (ack) return;
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (isFinishing()) return;
+                        showDisclaimer();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void showDisclaimer() {
         new AlertDialog.Builder(this)
                 .setTitle("قبل ما تبدأ — اقرا ده")
                 .setMessage("التطبيق ده معلومات طبية موثقة، ومش بديل عن الدكتور.\n\n"
@@ -672,7 +687,11 @@ public class MainActivity extends Activity {
                         + "الفهرس مبني على Human Phenotype Ontology — 12,867 مرض مسجّل علمياً بأعراضه الموثقة. ده مش كل الأمراض في الدنيا.")
                 .setPositiveButton("فهمت، يلا", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
-                        getSharedPreferences("store", 0).edit().putBoolean("ack", true).commit();
+                        new Thread(new Runnable() {
+                            public void run() {
+                                try { getSharedPreferences("store", 0).edit().putBoolean("ack", true).apply(); } catch (Throwable t) { }
+                            }
+                        }).start();
                     }
                 })
                 .setCancelable(false)
