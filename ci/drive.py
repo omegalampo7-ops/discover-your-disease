@@ -30,6 +30,10 @@ def record(label, ok, detail=''):
     else:
         FAILS.append(label)
         print('FAIL  %-38s %s' % (label, detail))
+        try:
+            visible()
+        except Exception:
+            pass
     return ok
 
 
@@ -181,6 +185,27 @@ def type_into_search(text):
     input_text(text)
     time.sleep(2)
     close_ime()
+    got = ''
+    for n in nodes(dump()):
+        if 'EditText' in n['cls']:
+            got = n['text']
+            break
+    if text.lower() not in (got or '').lower():
+        for n in nodes(dump()):
+            if 'EditText' in n['cls']:
+                tap(*n['center'])
+                break
+        input_text(text)
+        time.sleep(2)
+        close_ime()
+        got2 = ''
+        for n in nodes(dump()):
+            if 'EditText' in n['cls']:
+                got2 = n['text']
+                break
+        if text.lower() not in (got2 or '').lower():
+            print('   WARNING: the search box holds %r, not %r' % (got2, text))
+    return True
 
 
 def wait_for(needle, timeout=90):
@@ -199,6 +224,34 @@ def check(xml, needles, label):
     return record(label, not missing, 'MISSING ' + str(missing) if missing else '')
 
 
+def fresh():
+    """Relaunch to a clean picker: same screen every time, empty search, no keyboard."""
+    subprocess.run(['adb', 'shell', 'am', 'force-stop', PKG], capture_output=True)
+    time.sleep(1)
+    subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'], capture_output=True)
+    time.sleep(2)
+    wait_for(PICKER, 60)
+    clear_search()
+
+
+def clear_search():
+    for n in nodes(dump()):
+        if 'EditText' in n['cls']:
+            tap(*n['center'])
+            break
+    subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_MOVE_END'], capture_output=True)
+    for _ in range(30):
+        subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_DEL'], capture_output=True)
+    close_ime()
+    time.sleep(0.5)
+
+
+def visible(n=14):
+    """What is actually on the screen right now, so a FAIL explains itself."""
+    texts = [x['text'] for x in nodes(dump()) if x['text'].strip()]
+    print('   on screen: %s' % texts[:n])
+
+
 def back():
     subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_BACK'], capture_output=True)
     time.sleep(2)
@@ -206,7 +259,7 @@ def back():
 
 # النصوص دي متطابقة مع 2.11: لو الواجهة اتغيرت لازم تتحدّث هنا، وإلا الـCI هيقول FAIL على تطبيق سليم.
 CTA = 'شوف النتيجة'
-EMERGENCY = ['علامات خطر', '123']
+EMERGENCY = ['علامات خطر', '١٢٣']
 RESULTS = ['أمراض مرتبطة بأعراضك',
            'مطابقة أو عدم مطابقة مش معناها إثبات أو نفي لأي مرض. ده مرجع تعليمي مش تشخيص.',
            'إزاي بنحسب النتيجة',
@@ -295,20 +348,21 @@ else:
     record('open a disease detail', None, 'no result row carried a source label')
 
 print('== a search that matches nothing')
-subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'], capture_output=True)
-time.sleep(3)
+fresh()
 type_into_search('zzzzqqqq')
 x = dump()
 shot('10-no-match')
-check(x, ['مفيش تطابق في القاعدة', 'ده مش معناه إن مفيش مرض'], 'no-match state')
+check(x, ['مفيش تطابق في القاعدة', 'ده مش معناه إن مفيش مرض'], 'no-match note on the picker')
 
 print('== disease names in Arabic (search by the English term)')
+fresh()
 type_into_search('alport')
 x = dump()
 shot('11-disease-names-arabic')
 check(x, ['أمراض فيها'], 'name search opens the disease box')
 
 print('== common conditions: kind label in the name-search dialog')
+fresh()
 type_into_search('influenza')
 x = dump()
 shot('11b-common-condition')
@@ -324,8 +378,7 @@ else:
     record('tap a common condition', None, 'no «إنفلونزا» row to tap')
 
 print('== support card: mental-health line next to the red-flag card')
-subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'], capture_output=True)
-time.sleep(4)
+fresh()
 type_into_search('suicidal')
 if tap_text('أفكار إيذاء النفس أو الانتحار', exact=True):
     if open_results():
@@ -343,7 +396,7 @@ else:
     record('pick suicidal ideation', False, 'term not on screen')
 
 print('== about screen')
-type_into_search('')
+fresh()
 if tap_text('عن التطبيق'):
     time.sleep(2)
     x = dump()
