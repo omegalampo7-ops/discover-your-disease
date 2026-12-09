@@ -35,7 +35,9 @@ public class MainActivity extends Activity {
     private TextView countText, goButton, selectedText, listNote;
     private ListView list;
     private View loading;
-    private LinearLayout catBar;
+    private LinearLayout catBar, quickBar;
+    private static final String[] QUICK = {"سخونية", "كحة", "صداع", "وجع في البطن", "ترجيع", "إسهال",
+            "دوخة", "تعب وإجهاد", "ضيق نفس", "وجع في المفاصل", "طفح جلدي", "رجفة"};
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -127,9 +129,27 @@ public class MainActivity extends Activity {
         hs.addView(catBar);
         root.addView(hs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        // quick picks: the everyday symptoms, one tap
+        quickBar = new LinearLayout(this);
+        quickBar.setOrientation(LinearLayout.HORIZONTAL);
+        quickBar.setPadding(p, 0, p, 0);
+        HorizontalScrollView qs = new HorizontalScrollView(this);
+        qs.setHorizontalScrollBarEnabled(false);
+        qs.addView(quickBar);
+        root.addView(qs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         // selected summary
         selectedText = Ui.text(this, "", 13, Ui.TEXT2, false);
         selectedText.setPadding(p, Ui.dp(this, 6), p, Ui.dp(this, 4));
+        selectedText.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (picked.isEmpty()) return;
+                picked.clear();
+                updatePicked();
+                adapter.notifyDataSetChanged();
+                android.widget.Toast.makeText(MainActivity.this, "اتمسح الكل", android.widget.Toast.LENGTH_SHORT).show();
+            }
+        });
         root.addView(selectedText);
 
         listNote = Ui.text(this, "", 12, Ui.TEXT2, false);
@@ -183,6 +203,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 rp.setMargins(Ui.dp(MainActivity.this, 12), Ui.dp(MainActivity.this, 4), Ui.dp(MainActivity.this, 12), Ui.dp(MainActivity.this, 4));
                 row.setLayoutParams(rp);
+                row.setContentDescription(t.label() + (picked.containsKey(t.id) ? " — مختار" : ""));
 
                 TextView box = Ui.text(MainActivity.this, picked.containsKey(t.id) ? "✓" : "", 15, 0xFFFFFFFF, true);
                 box.setGravity(Gravity.CENTER);
@@ -241,6 +262,28 @@ public class MainActivity extends Activity {
         return -1;
     }
 
+    private void fillQuick() {
+        if (quickBar == null || quickBar.getChildCount() > 0 || store.meta.isEmpty()) return;
+        for (String label : QUICK) {
+            final java.util.List<Store.Term> hits = store.search(label, 0, 1);
+            if (hits.isEmpty()) continue;
+            final Store.Term t = hits.get(0);
+            TextView chip = Ui.text(this, t.label(), 13, Ui.TEXT, false);
+            chip.setBackground(Ui.round(Ui.PRIMARY_LIGHT, Ui.PRIMARY_LIGHT, 16, this));
+            chip.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, Ui.dp(this, 2), Ui.dp(this, 6), Ui.dp(this, 6));
+            chip.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (!picked.containsKey(t.id)) picked.put(t.id, t);
+                    updatePicked();
+                    adapter.notifyDataSetChanged();
+                }
+            });
+            quickBar.addView(chip, lp);
+        }
+    }
+
     private void fillCats() {
         if (catBar == null || catBar.getChildCount() > 0) return;
         addCatChip(catBar, 0, "الكل");
@@ -250,6 +293,7 @@ public class MainActivity extends Activity {
     private void refresh() {
         if (store.meta.isEmpty()) return;
         fillCats();
+        fillQuick();
         shown = store.search(query, cat, 200);
         if (listNote != null) {
             int total = store.countWhere(cat);
