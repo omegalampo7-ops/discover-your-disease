@@ -1,0 +1,203 @@
+package com.lampo.discoverdisease;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.BaseAdapter;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+public class ResultsActivity extends Activity {
+
+    private Store store;
+    private int[] sel;
+    private List<Store.Res> results = new ArrayList<Store.Res>();
+    private BaseAdapter adapter;
+    private TextView loading;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Ui.rtl(getWindow().getDecorView());
+        getWindow().setStatusBarColor(Ui.PRIMARY);
+        store = Store.get(this);
+        sel = getIntent().getIntArrayExtra("sel");
+        if (sel == null) sel = new int[0];
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Ui.BG);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        int p = Ui.dp(this, 14);
+
+        // header
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setBackgroundColor(Ui.PRIMARY);
+        head.setPadding(p, p, p, p);
+        TextView back = Ui.text(this, "رجوع ›", 14, 0xFFCDE7E6, false);
+        back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
+        head.addView(back);
+        TextView title = Ui.text(this, "  الأمراض المحتملة", 19, 0xFFFFFFFF, true);
+        head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(head);
+
+        // summary + emergency
+        ScrollView headScroll = new ScrollView(this);
+        LinearLayout headBox = new LinearLayout(this);
+        headBox.setOrientation(LinearLayout.VERTICAL);
+        headBox.setPadding(p, p, p, 0);
+        headScroll.addView(headBox);
+
+        StringBuilder names = new StringBuilder();
+        for (int i = 0; i < sel.length; i++) {
+            if (i > 0) names.append(" • ");
+            names.append(store.nameAr(sel[i]));
+        }
+        LinearLayout sum = Ui.card(this);
+        sum.addView(Ui.text(this, "الأعراض اللي اخترتها (" + sel.length + ")", 13, Ui.TEXT2, false));
+        sum.addView(Ui.text(this, names.toString(), 15, Ui.TEXT, true));
+        headBox.addView(sum, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
+
+        // emergency red flags
+        Set<Integer> redIds = new LinkedHashSet<Integer>();
+        List<String> redLines = new ArrayList<String>();
+        for (int i = 0; i < store.redFlags.size(); i++) {
+            Store.Term rf = store.redFlags.get(i);
+            for (int s : sel) {
+                if (s == rf.id || store.descendants(s).contains(rf.id)) {
+                    if (redIds.add(rf.id)) redLines.add("• " + rf.label() + ": " + store.redNotes.get(i));
+                }
+            }
+        }
+        if (!redLines.isEmpty()) {
+            LinearLayout card = Ui.card(this);
+            card.setBackground(Ui.round(Ui.DANGER_LIGHT, Ui.DANGER, 14, this));
+            card.addView(Ui.text(this, "علامات خطر — اتصل بالإسعاف 123 قبل أي حاجة", 16, Ui.DANGER, true));
+            StringBuilder sb = new StringBuilder();
+            for (String s : redLines) sb.append(s).append("\n");
+            card.addView(Ui.text(this, sb.toString().trim(), 14, Ui.TEXT, false));
+            TextView call = Ui.button(this, "اتصل بالإسعاف 123", Ui.DANGER, 0xFFFFFFFF);
+            call.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.dial(ResultsActivity.this, "123"); } });
+            card.addView(call, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 10, 0, 0));
+            headBox.addView(card, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
+        }
+
+        LinearLayout note = Ui.card(this);
+        note.addView(Ui.text(this, "مبني على " + store.meta.get("n_dis") + " مرض مسجّل علمياً بأعراضه الموثقة (Human Phenotype Ontology). "
+                + "ده مش كل الأمراض: أمراض شائعة زي البرد العادي ممكن متكونش موجودة، ولو العرض بسيط ومش في القائمة لازم تكشف عند دكتور.", 13, Ui.TEXT2, false));
+        note.addView(Ui.text(this, "النسبة تحت = قد إيه الأعراض اللي اخترتها شائعة في المرض ده حسب المصدر. مش احتمال إنك مصاب بيه.", 13, Ui.TEXT2, false));
+        headBox.addView(note, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
+        root.addView(headScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        ListView list = new ListView(this);
+        list.setDividerHeight(0);
+        root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        loading = Ui.text(this, "بترتب الأمراض…", 14, Ui.TEXT2, false);
+        loading.setGravity(Gravity.CENTER);
+        root.addView(loading);
+
+        setContentView(root);
+
+        adapter = new BaseAdapter() {
+            public int getCount() { return results.size(); }
+            public Object getItem(int i) { return results.get(i); }
+            public long getItemId(int i) { return i; }
+            public View getView(int i, View cv, ViewGroup parent) {
+                Store.Res r = results.get(i);
+                LinearLayout card = Ui.card(ResultsActivity.this);
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                cp.setMargins(Ui.dp(ResultsActivity.this, 12), Ui.dp(ResultsActivity.this, 4), Ui.dp(ResultsActivity.this, 12), Ui.dp(ResultsActivity.this, 4));
+                card.setLayoutParams(cp);
+
+                LinearLayout top = new LinearLayout(ResultsActivity.this);
+                top.setOrientation(LinearLayout.HORIZONTAL);
+                top.setGravity(Gravity.CENTER_VERTICAL);
+                LinearLayout texts = new LinearLayout(ResultsActivity.this);
+                texts.setOrientation(LinearLayout.VERTICAL);
+                texts.addView(Ui.text(ResultsActivity.this, r.d.label(), 16, Ui.TEXT, true));
+                if (r.d.ar != null && !r.d.ar.isEmpty())
+                    texts.addView(Ui.text(ResultsActivity.this, r.d.en, 11, Ui.TEXT2, false));
+                top.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                TextView pct = Ui.text(ResultsActivity.this, Math.round(r.score * 100) + "%", 15, Ui.PRIMARY, true);
+                top.addView(pct);
+                card.addView(top);
+
+                TextView sub = Ui.text(ResultsActivity.this, r.matched + " من " + sel.length + " أعراض موجودة في المرض ده", 12, Ui.TEXT2, false);
+                sub.setPadding(0, Ui.dp(ResultsActivity.this, 4), 0, Ui.dp(ResultsActivity.this, 6));
+                card.addView(sub);
+
+                Ui.Bar bar = new Ui.Bar(ResultsActivity.this, (float) r.score);
+                card.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(ResultsActivity.this, 6)));
+
+                String src = "ORPHA".equals(r.d.src) ? "Orphanet" : "OMIM".equals(r.d.src) ? "OMIM" : r.d.src;
+                card.addView(Ui.text(ResultsActivity.this, "المصدر: " + src + " · " + r.d.src + ":" + r.d.ext, 11, Ui.TEXT2, false));
+                return card;
+            }
+        };
+        list.setAdapter(adapter);
+        list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            public void onItemClick(AdapterView<?> a, View v, int i, long id) { showDetail(results.get(i)); }
+        });
+
+        new Thread(new Runnable() {
+            public void run() {
+                final List<Store.Res> res = store.rank(sel);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        results = res;
+                        loading.setVisibility(View.GONE);
+                        adapter.notifyDataSetChanged();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void showDetail(Store.Res r) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        int p = Ui.dp(this, 16);
+        box.setPadding(p, p, p, p);
+
+        box.addView(Ui.text(this, r.d.label(), 17, Ui.TEXT, true));
+        if (r.d.ar != null && !r.d.ar.isEmpty()) box.addView(Ui.text(this, r.d.en, 12, Ui.TEXT2, false));
+        box.addView(Ui.spacer(this, 8));
+        box.addView(Ui.text(this, "الأعراض اللي انت اخترتها وموجودة في المرض ده:", 13, Ui.TEXT2, false));
+        for (Map.Entry<Integer, Integer> e : r.detail.entrySet()) {
+            String line = "• " + store.nameAr(e.getKey()) + " — " + store.freqLabel(e.getValue());
+            box.addView(Ui.text(this, line, 14, Ui.TEXT, false));
+        }
+        box.addView(Ui.spacer(this, 10));
+        box.addView(Ui.text(this, "المرض ده متسجل بـ" + r.d.n + " عرض في المصدر. التفاصيل والمصدر الرسمي من اللينكات تحت.", 12, Ui.TEXT2, false));
+        box.addView(Ui.spacer(this, 8));
+
+        final String url = r.d.url();
+        TextView srcBtn = Ui.button(this, "افتح المصدر الرسمي (" + ("ORPHA".equals(r.d.src) ? "Orphanet" : "OMIM") + ")", Ui.PRIMARY, 0xFFFFFFFF);
+        srcBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.open(ResultsActivity.this, url); } });
+        box.addView(srcBtn, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 4, 0, 4));
+
+        final String ml = r.d.medlineUrl();
+        TextView mlBtn = Ui.button(this, "اقرا عن المرض على MedlinePlus", Ui.PRIMARY_LIGHT, Ui.PRIMARY);
+        mlBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.open(ResultsActivity.this, ml); } });
+        box.addView(mlBtn, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 4, 0, 4));
+
+        ScrollView sc = new ScrollView(this);
+        sc.addView(box);
+        new AlertDialog.Builder(this).setView(sc).setPositiveButton("إغلاق", null).show();
+    }
+}

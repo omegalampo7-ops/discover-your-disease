@@ -1,0 +1,64 @@
+package com.lampo.discoverdisease;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+public class AboutActivity extends Activity {
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Ui.rtl(getWindow().getDecorView());
+        getWindow().setStatusBarColor(Ui.PRIMARY);
+        Store s = Store.get(this);
+        int p = Ui.dp(this, 14);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Ui.BG);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setBackgroundColor(Ui.PRIMARY);
+        head.setPadding(p, p, p, p);
+        TextView back = Ui.text(this, "رجوع ›", 14, 0xFFCDE7E6, false);
+        back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
+        head.addView(back);
+        head.addView(Ui.text(this, "  عن التطبيق والمصادر", 19, 0xFFFFFFFF, true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(head);
+
+        ScrollView sc = new ScrollView(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(p, p, p, p);
+        sc.addView(box);
+        root.addView(sc, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        add(box, "التطبيق ده إيه", "تختار الأعراض اللي عندك، والتطبيق يعرض الأمراض المسجّلة علمياً اللي فيها الأعراض دي، مرتبة حسب مدى توافقها. كل مرض معاه مصدره الرسمي ولينك يفتح.\n\nالتطبيق معلومات بس: مش بيشخّص، ومش بيقول إن عندك المرض بشكل مؤكد، ومفيهوش جرعات أدوية ولا نصايح علاج. أي قرار علاجي مع الدكتور.");
+        add(box, "الفهرس", "عدد الأمراض: " + s.meta.get("n_dis") + "\nعدد روابط مرض↔عرض: " + s.meta.get("n_ann") + "\nعدد الأعراض: " + s.meta.get("n_terms") + " (منها " + s.meta.get("n_terms_ar") + " باسم عربي)\n\nده مش كل أمراض الدنيا: دي الأمراض اللي ليها توثيق رسمي للأعراض. أمراض شائعة كتير مش موجودة (زي البرد العادي)، ولو عرضك مش موجود لازم تكشف عند دكتور.");
+        add(box, "Human Phenotype Ontology (HPO)", "المصدر الأساسي لربط الأعراض بالأمراض.\nنسخة الأونتولوجي: " + s.meta.get("hpo_ontology_version") + "\nنسخة الروابط: " + s.meta.get("hpo_annotation_version") + "\n\nإقرار: المنتج ده بيستخدم Human Phenotype Ontology (HPO). حقوق HPO محفوظة لمشروع HPO، والاستخدام بإذن ترخيصهم: https://hpo.jax.org/app/license\n\nالاستشهاد: " + s.meta.get("hpo_citation") + "\n\nمحتوى HPO المستخدم هنا مش متغيّر، وعلاقاته المنطقية زي ما هي.");
+        add(box, "أسماء الأعراض بالعربي", s.meta.get("ar_labels_source") + ". الأعراض الشائعة اتراجعت واتصلحت يدوياً، والباقي زي ما المصدر نشرها.");
+        add(box, "Orphanet", "بيانات الأمراض النادرة وروابطها. الترخيص: CC BY 4.0 — https://www.orphadata.com/\n" + s.meta.get("orphanet_license"));
+        add(box, "MedlinePlus", "لينكات للقراءة بس، مفيش نص منسوخ. المصدر: U.S. National Library of Medicine. \"Source: National Library of Medicine\".");
+        add(box, "Wikidata", "أسماء الأمراض بالعربي بس، تحت ترخيص CC0 — https://www.wikidata.org/");
+        add(box, "أرقام الطوارئ في مصر", "الإسعاف: 123\nالشرطة: 122\nخط دعم الصحة النفسية: 08008880700");
+        add(box, "النسخة", "نسخة التطبيق: 1.0 (1)\nالفهرس اتبني: " + s.meta.get("built"));
+        setContentView(root);
+    }
+
+    private void add(LinearLayout box, String title, String body) {
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.text(this, title, 16, Ui.PRIMARY, true));
+        TextView t = Ui.text(this, body, 13, Ui.TEXT, false);
+        t.setPadding(0, Ui.dp(this, 6), 0, 0);
+        card.addView(t);
+        box.addView(card, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
+    }
+}
