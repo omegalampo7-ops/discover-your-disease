@@ -21,6 +21,7 @@ import java.util.Set;
 
 public class ResultsActivity extends Activity {
 
+    private static final int SUICIDE_FLAG = 8719;   // HP:0031589 أفكار إيذاء النفس
     private Store store;
     private int[] sel;
     private List<Store.Res> results = new ArrayList<Store.Res>();
@@ -105,15 +106,25 @@ public class ResultsActivity extends Activity {
             }
         }
         if (!redLines.isEmpty()) {
+            // فلاج أفكار إيذاء النفس لوحده مش حالة إسعاف: العنوان والرقم بيتغيروا لخط الدعم النفسي
+            boolean hasSuicide = redIds.contains(SUICIDE_FLAG);
+            boolean hasOther = redIds.size() > (hasSuicide ? 1 : 0);
+            boolean supportOnly = hasSuicide && !hasOther;
             LinearLayout card = Ui.card(this);
             card.setBackground(Ui.round(Ui.DANGER_LIGHT, Ui.DANGER, 14, this));
-            card.addView(Ui.text(this, "علامات خطر — اتصل بالإسعاف حالاً", 16, Ui.DANGER, true));
-            card.addView(Ui.text(this, "رقم الإسعاف في مصر: 123", 15, Ui.DANGER, true));
+            card.addView(Ui.text(this, supportOnly ? "علامات خطر — كلم حد أو اتصل بخط الدعم" : "علامات خطر — اتصل بالإسعاف حالاً", 16, Ui.DANGER, true));
+            if (supportOnly) {
+                card.addView(Ui.text(this, "خط دعم الصحة النفسية في مصر: 08008880700", 15, Ui.DANGER, true));
+            } else {
+                card.addView(Ui.text(this, "رقم الإسعاف في مصر: 123", 15, Ui.DANGER, true));
+                if (hasSuicide) card.addView(Ui.text(this, "وللضغط النفسي: خط الدعم 08008880700", 14, Ui.DANGER, true));
+            }
             StringBuilder sb = new StringBuilder();
             for (String s : redLines) sb.append(s).append("\n");
             card.addView(Ui.text(this, sb.toString().trim(), 14, Ui.TEXT, false));
-            TextView call = Ui.button(this, "اتصل بالإسعاف 123", Ui.DANGER, 0xFFFFFFFF);
-            call.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.dial(ResultsActivity.this, "123"); } });
+            final String dialNum = supportOnly ? "08008880700" : "123";
+            TextView call = Ui.button(this, supportOnly ? "اتصل بخط الدعم 08008880700" : "اتصل بالإسعاف 123", Ui.DANGER, 0xFFFFFFFF);
+            call.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.dial(ResultsActivity.this, dialNum); } });
             card.addView(call, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 10, 0, 0));
             headBox.addView(card, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
         }

@@ -301,6 +301,25 @@ if tap_text('إنفلونزا', exact=True):
 else:
     failures.append('tap common condition')
 
+print('== support card (2.3): mental-health line next to the red-flag card')
+subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'], capture_output=True)
+time.sleep(4)
+type_into_search('suicidal')
+if tap_text('أفكار إيذاء النفس أو الانتحار', exact=True):
+    if open_results():
+        time.sleep(4)
+        x = dump()
+        shot('13-support-card')
+        check(x, ['08008880700'], 'mental-health line present with the red-flag card')
+        head = [n['text'] for n in nodes(x) if 'علامات خطر' in n['text'] or 'كلم حد' in n['text']]
+        print('CARD HEADLINE:', head)
+        back()
+        time.sleep(2)
+    else:
+        failures.append('support card: results did not open')
+else:
+    failures.append('support card: could not pick suicidal ideation')
+
 print('== about screen')
 type_into_search('')
 if tap_text('عن التطبيق'):
