@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private LinearLayout pickedBar;
     private ListView list;
     private View loading;
+    private View diseaseWrap, diseaseDivider;
     private TextView loadTxt;
     private android.widget.ProgressBar loadBar;
     private TextView loadPct;
@@ -231,12 +232,12 @@ public class MainActivity extends Activity {
         brp.setMargins(p, 0, p, Ui.dp(this, 6));
         root.addView(browseRow, brp);
 
+        // قسم الأمراض بالاسم بيتحط تحت قائمة الأعراض (شوف تحت) — الأولوية في شاشة الأعراض للعرض
         diseaseBox = new LinearLayout(this);
         diseaseBox.setOrientation(LinearLayout.VERTICAL);
         diseaseBox.setVisibility(View.GONE);
-        LinearLayout.LayoutParams dbp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        dbp.setMargins(p, 0, p, Ui.dp(this, 6));
-        root.addView(diseaseBox, dbp);
+        diseaseBox.setBackgroundColor(Ui.CARD);
+        diseaseBox.setPadding(p, Ui.dp(this, 8), p, Ui.dp(this, 10));
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             public void onTextChanged(CharSequence s, int a, int b, int c) {
@@ -307,7 +308,25 @@ public class MainActivity extends Activity {
         android.widget.FrameLayout content = new android.widget.FrameLayout(this);
         content.addView(list, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         content.addView(loading, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // خط فاصل رفيع فوق قسم الأمراض
+        diseaseDivider = new View(this);
+        diseaseDivider.setBackgroundColor(Ui.LINE);
+        diseaseDivider.setVisibility(View.GONE);
+
+        // القسم بيتقفل على ارتفاع محدود عشان الكيبورد ميزغطش قائمة الأعراض
+        android.widget.ScrollView dbScroll = new android.widget.ScrollView(this);
+        dbScroll.setVerticalScrollBarEnabled(false);
+        dbScroll.addView(diseaseBox);
+        dbScroll.setVisibility(View.GONE);
+        diseaseWrap = dbScroll;
+
+        LinearLayout contentCol = new LinearLayout(this);
+        contentCol.setOrientation(LinearLayout.VERTICAL);
+        contentCol.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        contentCol.addView(diseaseDivider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(this, 1))));
+        contentCol.addView(diseaseWrap, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 150)));
+        root.addView(contentCol, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         // bottom bar
         LinearLayout bar = new LinearLayout(this);
@@ -494,15 +513,21 @@ public class MainActivity extends Activity {
     private final android.os.Handler searchHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable searchTask = new Runnable() { public void run() { refresh(); } };
 
-    /** Diseases whose name matches what the user typed, shown above the symptom list. */
+    private void showDiseaseBox(boolean show) {
+        if (diseaseBox != null) diseaseBox.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (diseaseWrap != null) diseaseWrap.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (diseaseDivider != null) diseaseDivider.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    /** الأمراض اللي اسمها فيه اللي كتبته — تحت قائمة الأعراض، مش فوقها. */
     private void fillDiseaseMatches() {
         if (diseaseBox == null) return;
         diseaseBox.removeAllViews();
         String q = query == null ? "" : query.trim();
-        if (q.length() < 2 || store.meta.isEmpty()) { diseaseBox.setVisibility(View.GONE); return; }
-        final java.util.List<Store.Disease> hits = store.searchDiseases(q, 5);
-        if (hits.isEmpty()) { diseaseBox.setVisibility(View.GONE); return; }
-        diseaseBox.addView(Ui.text(this, "أمراض فيها \"" + q + "\"", 12, Ui.TEXT2, true));
+        if (q.length() < 2 || store.meta.isEmpty()) { showDiseaseBox(false); return; }
+        final java.util.List<Store.Disease> hits = store.searchDiseases(q, 3);
+        if (hits.isEmpty()) { showDiseaseBox(false); return; }
+        diseaseBox.addView(Ui.text(this, "أمراض اسمها فيه \"" + q + "\" — من دليل الأمراض", 12, Ui.TEXT2, true));
         for (final Store.Disease d : hits) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.VERTICAL);
@@ -517,7 +542,17 @@ public class MainActivity extends Activity {
             lp.setMargins(0, Ui.dp(this, 4), 0, 0);
             diseaseBox.addView(row, lp);
         }
-        diseaseBox.setVisibility(View.VISIBLE);
+        TextView all = Ui.text(this, "شوف كل الأمراض اللي اسمها فيه ›", 13, Ui.PRIMARY, true);
+        all.setPadding(0, Ui.dp(this, 8), 0, 0);
+        all.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Intent it = new Intent(MainActivity.this, BrowseActivity.class);
+                it.putExtra(BrowseActivity.EXTRA_QUERY, query == null ? "" : query.trim());
+                startActivity(it);
+            }
+        });
+        diseaseBox.addView(all);
+        showDiseaseBox(true);
     }
 
     private void showDisease(final Store.Disease d) {

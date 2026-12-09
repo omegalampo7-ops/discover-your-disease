@@ -24,6 +24,9 @@ import java.util.List;
 /** دليل الأمراض: كل الأمراض المسجلة بالأسماء، بحث بالعربي أو الإنجليزي، من غير ما تختار أعراض. */
 public class BrowseActivity extends Activity {
 
+    /** لو جاي من شاشة الأعراض بكلمة بحث، الدليل بيفتح بيها على طول. */
+    public static final String EXTRA_QUERY = "q";
+
     private Store store;
     private final List<Store.Disease> shown = new ArrayList<Store.Disease>();
     private BaseAdapter adapter;
@@ -93,6 +96,14 @@ public class BrowseActivity extends Activity {
         searchWrap.addView(new Ui.Magnifier(this, Ui.TEXT2), new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
         EditText search = new EditText(this);
         search.setHint("اكتب اسم المرض: سكري، أنيميا، التهاب…");
+        try {
+            String q0 = getIntent().getStringExtra(EXTRA_QUERY);
+            if (q0 != null && !q0.isEmpty()) {
+                search.setText(q0);
+                search.setSelection(q0.length());
+                query = q0;
+            }
+        } catch (Throwable t) { }
         search.setTextSize(14);
         search.setSingleLine(true);
         search.setTypeface(Ui.typeface(this, false));
