@@ -1,10 +1,17 @@
-# اكتشف مرضك — Discover Your Disease
+# دليل الأعراض — Symptom Guide
+
+`com.lampo.discoverdisease` — الاسم المعروض على الجهاز: «دليل الأعراض».
 
 Android app (Arabic, RTL, fully offline): pick the symptoms you have and the app lists the
 scientifically documented diseases that include them, each with its official source link.
 
 - **No diagnosis.** The app is information only; it says so on the first screen, in the results screen
   and in the store description. No drug doses, no treatment advice.
+- **Educational framing, stated with the results.** "مطابقة أو عدم مطابقة مش معناها إثبات أو نفي لأي مرض.
+  ده مرجع تعليمي مش تشخيص." The catalogue describes documented associations between symptoms and
+  diseases, not a probability that any person has a disease.
+- **Neutral order.** Results are sorted alphabetically by name. No score, no percentage, no
+  "most likely", no visual emphasis on any single result.
 - **Red flags first.** Chest pain, severe breathlessness, stroke signs, bleeding and other emergency
   symptoms raise an "call an ambulance (123)" card before any result.
 - **Every disease has a source link**: Orphanet (ORPHA) or OMIM, plus a MedlinePlus search link.
@@ -32,7 +39,8 @@ debug key because its APK is only for the emulator test.
 
 ## Test
 
-`.github/workflows/emulator.yml` builds the APK, boots an API 30 emulator, installs it and drives the
-real UI with `ci/drive.py` (uiautomator), asserting the disclaimer, the two-symptom result flow, the
-emergency card for chest pain, the disease detail dialog and the sources screen, and saving screenshots
-as artifacts. Exit codes are not trusted: every check reads the screen.
+`ci/drive.py` drives the real UI on any booted emulator or device through `adb` + uiautomator and saves
+screenshots to `shots/`. It checks the first-run disclaimer, the two-symptom result flow, the mandated
+emergency scenario (chest pain + shortness of breath, including after pressing back and re-entering),
+the disease detail dialog, the no-match state and the sources screen. Exit codes are not trusted: every
+check prints the text it actually read off the screen, and the screenshots are the proof.

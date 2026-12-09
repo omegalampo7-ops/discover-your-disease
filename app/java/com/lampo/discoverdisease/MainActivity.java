@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = Ui.text(this, "اكتشف مرضك", 22, 0xFFFFFFFF, true);
+        TextView title = Ui.text(this, "دليل الأعراض", 22, 0xFFFFFFFF, true);
         topRow.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView about = Ui.text(this, "عن التطبيق", 13, 0xFFCDE7E6, false);
         about.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
         countText = Ui.text(this, "اختار عرضين على الأقل", 12, Ui.TEXT2, false);
         countText.setGravity(Gravity.CENTER);
         bar.addView(countText);
-        goButton = Ui.button(this, "شوف الأمراض المحتملة", 0xFFCBDDE0, 0xFF7C8F93);
+        goButton = Ui.button(this, "شوف الأمراض اللي فيها نفس أعراضك", 0xFFCBDDE0, 0xFF7C8F93);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bp.setMargins(0, Ui.dp(this, 6), 0, 0);
         bar.addView(goButton, bp);
@@ -298,8 +298,12 @@ public class MainActivity extends Activity {
         shown = store.search(query, cat, 200);
         if (listNote != null) {
             int total = store.countWhere(cat);
-            listNote.setText(query.isEmpty() ? ("بيّن أكتر " + shown.size() + " عرض من " + total + " — استخدم البحث للباقي")
-                    : ("نتايج البحث: " + shown.size() + " عرض"));
+            if (!query.isEmpty() && shown.isEmpty()) {
+                listNote.setText("مفيش تطابق في القاعدة. ده مش معناه إن مفيش مرض — جرّب كلمة تانية أو راجع دكتور.");
+            } else {
+                listNote.setText(query.isEmpty() ? ("بيّن أكتر " + shown.size() + " عرض من " + total + " — استخدم البحث للباقي")
+                        : ("نتايج البحث: " + shown.size() + " عرض"));
+            }
         }
         if (adapter != null) adapter.notifyDataSetChanged();
         updatePicked();
@@ -342,7 +346,8 @@ public class MainActivity extends Activity {
                         + "• مش بيشخّص ومش بيقول إن عندك المرض ده بشكل مؤكد.\n"
                         + "• بيعرض الأمراض المسجّلة علمياً اللي فيها الأعراض اللي انت اختارتها، وكل مرض معاه مصدره الرسمي.\n"
                         + "• مفيش جرعات أدوية ولا نصايح علاج هنا.\n"
-                        + "• لو عندك ألم في الصدر، ضيق نفس شديد، أو علامات جلطة، سيب التطبيق واتصل بالإسعاف 123 فوراً.\n\n"
+                        + "• مطابقة أو عدم مطابقة مش معناها إثبات أو نفي لأي مرض. ده مرجع تعليمي مش تشخيص.\n"
+                        + "• لو عندك ألم في الصدر، ضيق نفس شديد، أو علامات جلطة، سيب التطبيق واتصل بالإسعاف فوراً (123 في مصر).\n\n"
                         + "الفهرس مبني على Human Phenotype Ontology — 12,867 مرض مسجّل علمياً بأعراضه الموثقة. ده مش كل الأمراض في الدنيا.")
                 .setPositiveButton("فهمت، يلا", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {

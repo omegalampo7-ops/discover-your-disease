@@ -26,6 +26,7 @@ public class ResultsActivity extends Activity {
     private List<Store.Res> results = new ArrayList<Store.Res>();
     private BaseAdapter adapter;
     private TextView loading;
+    private TextView emptyTxt;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -68,7 +69,7 @@ public class ResultsActivity extends Activity {
         TextView back = Ui.text(this, "رجوع ›", 14, 0xFFCDE7E6, false);
         back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
         head.addView(back);
-        TextView title = Ui.text(this, "  الأمراض المحتملة", 19, 0xFFFFFFFF, true);
+        TextView title = Ui.text(this, "  أمراض مرتبطة بأعراضك", 19, 0xFFFFFFFF, true);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         root.addView(head);
 
@@ -82,6 +83,10 @@ public class ResultsActivity extends Activity {
             if (i > 0) names.append(" • ");
             names.append(store.nameAr(sel[i]));
         }
+        LinearLayout framing = Ui.card(this);
+        framing.addView(Ui.text(this, "مطابقة أو عدم مطابقة مش معناها إثبات أو نفي لأي مرض. ده مرجع تعليمي مش تشخيص.", 13, Ui.TEXT, true));
+        headBox.addView(framing, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
+
         LinearLayout sum = Ui.card(this);
         sum.addView(Ui.text(this, "الأعراض اللي اخترتها (" + sel.length + ")", 13, Ui.TEXT2, false));
         sum.addView(Ui.text(this, names.toString(), 15, Ui.TEXT, true));
@@ -101,7 +106,8 @@ public class ResultsActivity extends Activity {
         if (!redLines.isEmpty()) {
             LinearLayout card = Ui.card(this);
             card.setBackground(Ui.round(Ui.DANGER_LIGHT, Ui.DANGER, 14, this));
-            card.addView(Ui.text(this, "علامات خطر — اتصل بالإسعاف 123 قبل أي حاجة", 16, Ui.DANGER, true));
+            card.addView(Ui.text(this, "علامات خطر — اتصل بالإسعاف حالاً", 16, Ui.DANGER, true));
+            card.addView(Ui.text(this, "رقم الإسعاف في مصر: 123", 15, Ui.DANGER, true));
             StringBuilder sb = new StringBuilder();
             for (String s : redLines) sb.append(s).append("\n");
             card.addView(Ui.text(this, sb.toString().trim(), 14, Ui.TEXT, false));
@@ -114,9 +120,13 @@ public class ResultsActivity extends Activity {
         LinearLayout note = Ui.card(this);
         note.addView(Ui.text(this, "مبني على " + store.meta.get("n_dis") + " مرض مسجّل علمياً بأعراضه الموثقة (Human Phenotype Ontology). "
                 + "ده مش كل الأمراض: أمراض شائعة زي البرد العادي ممكن متكونش موجودة، ولو العرض بسيط ومش في القائمة لازم تكشف عند دكتور.", 13, Ui.TEXT2, false));
-        note.addView(Ui.text(this, "النسبة تحت = قد إيه الأعراض اللي اخترتها شائعة في المرض ده حسب المصدر. مش احتمال إنك مصاب بيه.", 13, Ui.TEXT2, false));
-        note.addView(Ui.text(this, "الترتيب: الأمراض اللي فيها كل أعراضك الأول. خد بالك إن أعراض عامة زي السخونية والتعب موجودة في آلاف الأمراض، فالعرض النادر هو اللي بيرجّح مرض عن مرض.", 13, Ui.TEXT2, false));
+        note.addView(Ui.text(this, "الفهرس ده بيوصف ارتباطات مسجّلة في المصادر العلمية بين أعراض وأمراض — مش احتمال إصابة شخص بعينه، ومش تقدير لحالتك.", 13, Ui.TEXT2, false));
+        note.addView(Ui.text(this, "الأمراض مرتبة أبجدياً بالاسم، والترتيب مش معناه إن اللي فوق أقرب ليك. اختار من النتايج اللي تشوفه محتاج تسأل عنه دكتور.", 13, Ui.TEXT2, false));
         headBox.addView(note, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
+        emptyTxt = Ui.text(this, "مفيش تطابق في القاعدة.\nده مش معناه إن مفيش مرض — راجع دكتور.", 15, Ui.TEXT, true);
+        emptyTxt.setVisibility(View.GONE);
+        headBox.addView(emptyTxt, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
+
         ListView list = new ListView(this);
         list.setDividerHeight(0);
         list.addHeaderView(headBox, null, false);
@@ -148,16 +158,12 @@ public class ResultsActivity extends Activity {
                 if (r.d.ar != null && !r.d.ar.isEmpty())
                     texts.addView(Ui.text(ResultsActivity.this, r.d.en, 11, Ui.TEXT2, false));
                 top.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                TextView pct = Ui.text(ResultsActivity.this, Math.round(r.score * 100) + "%", 15, Ui.PRIMARY, true);
-                top.addView(pct);
                 card.addView(top);
 
                 TextView sub = Ui.text(ResultsActivity.this, r.matched + " من " + sel.length + " أعراض موجودة في المرض ده", 12, Ui.TEXT2, false);
                 sub.setPadding(0, Ui.dp(ResultsActivity.this, 4), 0, Ui.dp(ResultsActivity.this, 6));
                 card.addView(sub);
 
-                Ui.Bar bar = new Ui.Bar(ResultsActivity.this, (float) r.score);
-                card.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(ResultsActivity.this, 6)));
 
                 String src = r.d.srcLabel();
                 card.addView(Ui.text(ResultsActivity.this, "المصدر: " + src + " · " + r.d.src + ":" + r.d.ext, 11, Ui.TEXT2, false));
@@ -172,11 +178,17 @@ public class ResultsActivity extends Activity {
         new Thread(new Runnable() {
             public void run() {
                 final List<Store.Res> res = store.rank(sel);
+                java.util.Collections.sort(res, new java.util.Comparator<Store.Res>() {
+                    public int compare(Store.Res a, Store.Res b) {
+                        return a.d.label().compareToIgnoreCase(b.d.label());
+                    }
+                });
                 runOnUiThread(new Runnable() {
                     public void run() {
                         results = res;
                         loading.setVisibility(View.GONE);
                         adapter.notifyDataSetChanged();
+                        if (emptyTxt != null) emptyTxt.setVisibility(res.isEmpty() ? View.VISIBLE : View.GONE);
                     }
                 });
             }

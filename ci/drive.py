@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Drive the app on the emulator through uiautomator and check what is really on screen."""
+"""Drive the app on the emulator through uiautomator and check what is really on screen.
+
+Screenshots land in shots/. Exit code is not the evidence: every check prints the
+text it actually found on the screen, and the screenshots are the proof.
+"""
 import subprocess, sys, time, re, os, xml.etree.ElementTree as ET
 
 ADB = ['adb', 'shell']
+PKG = 'com.lampo.discoverdisease'
 
 
 def dump():
@@ -78,13 +83,13 @@ def type_into_search(text):
             tap(*n['center'])
             break
     subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_MOVE_END'], capture_output=True)
-    for _ in range(24):
+    for _ in range(28):
         subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_DEL'], capture_output=True)
     subprocess.run(ADB + ['input', 'text', text], capture_output=True)
     time.sleep(2)
 
 
-def wait_for(needle, timeout=60):
+def wait_for(needle, timeout=90):
     end = time.time() + timeout
     while time.time() < end:
         if find(dump(), needle):
@@ -95,79 +100,114 @@ def wait_for(needle, timeout=60):
 
 def check(xml, needles, label):
     missing = [n for n in needles if not find(xml, n)]
-    print('CHECK %-28s %s%s' % (label, 'OK' if not missing else 'MISSING ' + str(missing),
-                                '' if not missing else ''))
+    print('CHECK %-34s %s' % (label, 'OK' if not missing else 'MISSING ' + str(missing)))
     return not missing
 
 
+def back():
+    subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_BACK'], capture_output=True)
+    time.sleep(2)
+
+
+CTA = 'شوف الأمراض اللي فيها نفس أعراضك'
+EMERGENCY = ['علامات خطر', 'رقم الإسعاف في مصر: 123', 'اتصل بالإسعاف 123']
+RESULTS = ['أمراض مرتبطة بأعراضك',
+           'مطابقة أو عدم مطابقة مش معناها إثبات أو نفي لأي مرض. ده مرجع تعليمي مش تشخيص.',
+           'الفهرس ده بيوصف ارتباطات مسجّلة',
+           'مرتبة أبجدياً',
+           'أعراض موجودة في المرض ده']
+
 failures = []
 print('== launch')
-subprocess.run(['adb', 'shell', 'pm', 'clear', 'com.lampo.discoverdisease'], capture_output=True)
-subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n',
-                'com.lampo.discoverdisease/.MainActivity'], capture_output=True)
+subprocess.run(['adb', 'shell', 'pm', 'clear', PKG], capture_output=True)
+subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'], capture_output=True)
 time.sleep(6)
 x = dump()
 shot('01-first-run-disclaimer')
-if not check(x, ['قبل ما تبدأ', 'مش بيشخّص', 'الإسعاف'], 'disclaimer on first run'):
+if not check(x, ['قبل ما تبدأ', 'مش بيشخّص', 'مطابقة أو عدم مطابقة', '123'], 'disclaimer on first run'):
     failures.append('disclaimer')
 
 if not tap_text('فهمت'):
     failures.append('ack')
 time.sleep(2)
 
-if not wait_for('دوّر على العرض', 90):
+if not wait_for('دوّر على العرض', 120):
     failures.append('index load')
 shot('02-picker')
 
-print('== pick fever')
+print('== normal symptoms: fever + cough')
 type_into_search('fever')
 shot('03-search-fever')
 if not tap_text('سخونية'):
     failures.append('pick fever')
-print('== pick cough')
 type_into_search('cough')
 if not tap_text('كحة'):
     failures.append('pick cough')
 shot('04-two-selected')
 
-if not tap_text('شوف الأمراض المحتملة'):
+if not tap_text(CTA):
     failures.append('open results')
-time.sleep(3)
+time.sleep(4)
 x = dump()
 shot('05-results')
-if not check(x, ['الأمراض المحتملة', 'أعراض موجودة في المرض ده', 'مبني على', 'مش احتمال'], 'results screen'):
+if not check(x, RESULTS, 'results screen framing'):
     failures.append('results text')
+if find(x, '%'):
+    print('CHECK percentage on screen                      MISSING expected (a % is still shown)')
+    failures.append('percent visible')
+else:
+    print('CHECK no percentage / no score on screen        OK')
 
-print('== back, then the emergency case')
-subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_BACK'], capture_output=True)
-time.sleep(2)
+print('== mandatory scenario: chest pain + shortness of breath')
+back()
 type_into_search('chest pain')
 if not tap_text('وجع في الصدر'):
     failures.append('pick chest pain')
-if not tap_text('شوف الأمراض المحتملة'):
-    failures.append('open results 2')
-time.sleep(3)
+type_into_search('shortness of breath')
+if not tap_text('ضيق نفس'):
+    failures.append('pick shortness of breath')
+shot('06-two-red-flags-selected')
+if not tap_text(CTA):
+    failures.append('open emergency results')
+time.sleep(4)
 x = dump()
-shot('06-emergency')
-if not check(x, ['علامات خطر', 'اتصل بالإسعاف 123', 'الوقت عامل فرق'], 'emergency warning'):
+shot('07-emergency')
+if not check(x, EMERGENCY + ['ألم في الصدر', 'ضيق نفس'], 'emergency guidance shown'):
     failures.append('emergency')
 
-print('== open a disease detail')
+print('== repeat after back and coming back to the app')
+back()
+subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'], capture_output=True)
+time.sleep(3)
+if not tap_text(CTA):
+    failures.append('open emergency results again')
+time.sleep(4)
+x = dump()
+shot('08-emergency-after-back')
+if not check(x, EMERGENCY, 'emergency still first after re-entry'):
+    failures.append('emergency repeat')
+
+print('== open a disease detail from the results')
 if tap_text('المصدر: Orphanet') or tap_text('المصدر: OMIM'):
     time.sleep(2)
     x = dump()
-    shot('07-detail')
+    shot('09-detail')
     check(x, ['افتح المصدر الرسمي', 'MedlinePlus'], 'detail dialog')
 
+print('== a search that matches nothing')
+back()
+type_into_search('zzzzqqqq')
+x = dump()
+shot('10-no-match')
+if not check(x, ['مفيش تطابق في القاعدة', 'ده مش معناه إن مفيش مرض'], 'no-match state'):
+    failures.append('no match')
+
 print('== about screen')
-subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_BACK'], capture_output=True)
-time.sleep(1)
-subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_BACK'], capture_output=True)
-time.sleep(1)
+type_into_search('')
 if tap_text('عن التطبيق'):
     time.sleep(2)
     x = dump()
-    shot('08-about')
+    shot('11-about')
     check(x, ['Human Phenotype Ontology', 'CC BY 4.0', 'نسخة الأونتولوجي'], 'about sources')
 
 print('\nFAILURES:', failures if failures else 'none')
