@@ -36,13 +36,20 @@ public class Store {
         public int id, n;
         public String en, ar, src, ext;
         public String label() { return ar == null || ar.isEmpty() ? en : ar; }
+        public String srcLabel() {
+            if ("ORPHA".equals(src)) return "Orphanet";
+            if ("OMIM".equals(src)) return "OMIM";
+            if ("DECIPHER".equals(src)) return "DECIPHER";
+            return src;
+        }
         public String url() {
             if ("ORPHA".equals(src)) return "https://www.orpha.net/en/disease/detail/" + ext;
             if ("OMIM".equals(src)) return "https://www.omim.org/entry/" + ext;
+            if ("DECIPHER".equals(src)) return "https://www.deciphergenomics.org/";
             return "https://www.orphadata.com/";
         }
         public String medlineUrl() {
-            return "https://medlineplus.gov/search/?query=" + android.net.Uri.encode(en);
+            return "https://vsearch.nlm.nih.gov/vivisimo/cgi-bin/query-meta?v%3Aproject=medlineplus&v%3Asources=medlineplus-bundle&query=" + android.net.Uri.encode(en);
         }
     }
 

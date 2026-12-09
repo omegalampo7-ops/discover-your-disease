@@ -144,7 +144,7 @@ public class ResultsActivity extends Activity {
                 Ui.Bar bar = new Ui.Bar(ResultsActivity.this, (float) r.score);
                 card.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(ResultsActivity.this, 6)));
 
-                String src = "ORPHA".equals(r.d.src) ? "Orphanet" : "OMIM".equals(r.d.src) ? "OMIM" : r.d.src;
+                String src = r.d.srcLabel();
                 card.addView(Ui.text(ResultsActivity.this, "المصدر: " + src + " · " + r.d.src + ":" + r.d.ext, 11, Ui.TEXT2, false));
                 return card;
             }
@@ -188,7 +188,7 @@ public class ResultsActivity extends Activity {
         box.addView(Ui.spacer(this, 8));
 
         final String url = r.d.url();
-        TextView srcBtn = Ui.button(this, "افتح المصدر الرسمي (" + ("ORPHA".equals(r.d.src) ? "Orphanet" : "OMIM") + ")", Ui.PRIMARY, 0xFFFFFFFF);
+        TextView srcBtn = Ui.button(this, "افتح المصدر الرسمي (" + r.d.srcLabel() + ")", Ui.PRIMARY, 0xFFFFFFFF);
         srcBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.open(ResultsActivity.this, url); } });
         box.addView(srcBtn, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 4, 0, 4));
 
