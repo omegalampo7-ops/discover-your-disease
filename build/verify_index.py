@@ -14,18 +14,20 @@ def check(name, ok, detail=''):
 n_dis = q('SELECT count(*) FROM dis')
 n_ann = q('SELECT count(*) FROM ann')
 n_terms = q('SELECT count(*) FROM terms')
-check('disease count = 12,928', n_dis == 12928, n_dis)
-check('annotation count = 267,954', n_ann == 267954, n_ann)
+check('disease count = 12,937', n_dis == 12937, n_dis)
+check('annotation count = 268,029', n_ann == 268029, n_ann)
 check('symptom count = 11,560', n_terms == 11560, n_terms)
 
 check('every disease has at least one symptom',
       q('SELECT count(*) FROM dis d WHERE NOT EXISTS (SELECT 1 FROM ann a WHERE a.dis=d.id)') == 0)
 check('no disease without a source id',
-      q("SELECT count(*) FROM dis WHERE src NOT IN ('OMIM','ORPHA','DECIPHER','WD') OR ext=''") == 0)
-check('61 common conditions', q("SELECT count(*) FROM dis WHERE src='WD' AND kind=1") == 61,
-      q("SELECT count(*) FROM dis WHERE src='WD'"))
+      q("SELECT count(*) FROM dis WHERE src NOT IN ('OMIM','ORPHA','DECIPHER','WD','CDC','NIDDK','NHLBI','NIAMS','NEI') OR ext=''") == 0)
+check('70 common conditions (61 WD + 9 official)',
+      q("SELECT count(*) FROM dis WHERE kind=1") == 70, q("SELECT count(*) FROM dis WHERE kind=1"))
+check('official-source rows carry a full URL',
+      q("SELECT count(*) FROM dis WHERE src IN ('CDC','NIDDK','NHLBI','NIAMS','NEI') AND ext NOT LIKE 'http%'") == 0)
 check('every Wikidata row has a QID', q("SELECT count(*) FROM dis WHERE src='WD' AND ext NOT GLOB 'Q[0-9]*'") == 0)
-check('every HPO row is marked rare', q("SELECT count(*) FROM dis WHERE src<>'WD' AND kind<>0") == 0)
+check('every HPO row is marked rare', q("SELECT count(*) FROM dis WHERE src IN ('OMIM','ORPHA','DECIPHER') AND kind<>0") == 0)
 check('no duplicate Wikidata items', q("SELECT count(*) FROM (SELECT ext FROM dis WHERE src='WD' GROUP BY ext HAVING count(*)>1)") == 0)
 check('every common condition has >= 2 symptoms',
       q("SELECT count(*) FROM dis d WHERE d.src='WD' AND (SELECT count(*) FROM ann a WHERE a.dis=d.id) < 2") == 0)

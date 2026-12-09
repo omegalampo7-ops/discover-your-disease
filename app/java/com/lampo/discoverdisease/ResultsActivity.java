@@ -120,7 +120,7 @@ public class ResultsActivity extends Activity {
 
         LinearLayout note = Ui.card(this);
         note.addView(Ui.text(this, "مبني على " + store.meta.get("n_dis") + " مرض: " + store.meta.get("n_dis_hpo") + " مرض نادر/وراثي موثّق (Human Phenotype Ontology) و" + store.meta.get("n_dis_common") + " حالة شائعة (أعراضها من ويكيداتا، CC0). "
-                + "ده مش كل الأمراض: حالات شائعة زي ارتفاع الضغط والسكتة ممكن متكونش موجودة، ولو العرض بسيط ومش في القائمة لازم تكشف عند دكتور.", 13, Ui.TEXT2, false));
+                + "ده مش كل الأمراض: حالات شائعة زي ارتفاع ضغط الدم والسمنة غالباً من غير أعراض أصلاً، ولو العرض بسيط ومش في القائمة لازم تكشف عند دكتور.", 13, Ui.TEXT2, false));
         note.addView(Ui.text(this, "الفهرس ده بيوصف ارتباطات مسجّلة في المصادر العلمية بين أعراض وأمراض — مش احتمال إصابة شخص بعينه، ومش تقدير لحالتك.", 13, Ui.TEXT2, false));
         note.addView(Ui.text(this, "الأمراض مرتبة أبجدياً بالاسم، والترتيب مش معناه إن اللي فوق أقرب ليك. اختار من النتايج اللي تشوفه محتاج تسأل عنه دكتور.", 13, Ui.TEXT2, false));
         headBox.addView(note, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));

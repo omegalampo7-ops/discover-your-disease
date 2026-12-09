@@ -40,12 +40,18 @@ public class Store {
         public String kindLabel() { return kind == 1 ? "حالة شائعة" : "نوع نادر"; }
         public String srcLabel() {
             if ("WD".equals(src)) return "حالات شائعة — ويكيداتا";
+            if ("CDC".equals(src)) return "CDC (ملك عام)";
+            if ("NIDDK".equals(src)) return "NIDDK/NIH (ملك عام)";
+            if ("NHLBI".equals(src)) return "NHLBI/NIH (ملك عام)";
+            if ("NIAMS".equals(src)) return "NIAMS/NIH (ملك عام)";
+            if ("NEI".equals(src)) return "NEI/NIH (ملك عام)";
             if ("ORPHA".equals(src)) return "Orphanet";
             if ("OMIM".equals(src)) return "OMIM";
             if ("DECIPHER".equals(src)) return "DECIPHER";
             return src;
         }
         public String url() {
+            if (ext != null && ext.startsWith("http")) return ext;
             if ("WD".equals(src)) return "https://www.wikidata.org/wiki/" + ext;
             if ("ORPHA".equals(src)) return "https://www.orpha.net/en/disease/detail/" + ext;
             if ("OMIM".equals(src)) return "https://www.omim.org/entry/" + ext;
