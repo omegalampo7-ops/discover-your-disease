@@ -71,7 +71,7 @@ public class Store {
     private SQLiteDatabase db;
     public Map<String, String> meta = new HashMap<String, String>();
     public int nTerms, nDis;
-    private String[] termEn, termAr, termSyn;
+    private String[] termEn, termAr, termSyn, termEnN, termArN, termSynN;
     private int[] termCat, termNdis, termParent;
     private boolean[] termSel;
     private int[] annDis, annFreq, termStart;   // annotations, CSR by term id
@@ -106,6 +106,9 @@ public class Store {
         termEn = new String[nTerms + 1];
         termAr = new String[nTerms + 1];
         termSyn = new String[nTerms + 1];
+        termEnN = new String[nTerms + 1];
+        termArN = new String[nTerms + 1];
+        termSynN = new String[nTerms + 1];
         termCat = new int[nTerms + 1];
         termNdis = new int[nTerms + 1];
         termParent = new int[nTerms + 1];
@@ -117,6 +120,9 @@ public class Store {
             termEn[id] = t.getString(1);
             termAr[id] = t.getString(2);
             termSyn[id] = t.getString(3);
+            termEnN[id] = norm(termEn[id]);
+            termArN[id] = norm(termAr[id]);
+            termSynN[id] = norm(termSyn[id]);
             termCat[id] = t.getInt(4);
             termParent[id] = t.getInt(5);
             termNdis[id] = t.getInt(6);
@@ -214,7 +220,7 @@ public class Store {
         for (int id = 1; id <= nTerms; id++) {
             if (!termSel[id]) continue;
             if (cat > 0 && termCat[id] != cat) continue;
-            if (nq.isEmpty() || norm(termAr[id]).contains(nq) || norm(termSyn[id]).contains(nq) || norm(termEn[id]).contains(nq)) {
+            if (nq.isEmpty() || termArN[id].contains(nq) || termSynN[id].contains(nq) || termEnN[id].contains(nq)) {
                 out.add(term(id));
             }
         }

@@ -120,7 +120,11 @@ public class MainActivity extends Activity {
         root.addView(search, sp);
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
-            public void onTextChanged(CharSequence s, int a, int b, int c) { query = s.toString(); refresh(); }
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+                query = s.toString();
+                searchHandler.removeCallbacks(searchTask);
+                searchHandler.postDelayed(searchTask, 250);
+            }
             public void afterTextChanged(Editable s) { }
         });
 
@@ -319,6 +323,9 @@ public class MainActivity extends Activity {
         if (adapter != null) adapter.notifyDataSetChanged();
         updatePicked();
     }
+
+    private final android.os.Handler searchHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable searchTask = new Runnable() { public void run() { refresh(); } };
 
     private void hideKeyboard() {
         View v = getCurrentFocus();

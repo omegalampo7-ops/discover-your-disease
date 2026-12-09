@@ -4,7 +4,7 @@
 Screenshots land in shots/. Exit code is not the evidence: every check prints the
 text it actually found on the screen, and the screenshots are the proof.
 """
-import subprocess, sys, time, re, os, xml.etree.ElementTree as ET
+import subprocess, sys, time, re, os, struct, xml.etree.ElementTree as ET
 
 ADB = ['adb', 'shell']
 PKG = 'com.lampo.discoverdisease'
@@ -100,6 +100,53 @@ def open_results():
     return tap_text(CTA, tries=6)
 
 
+def close_ime():
+    """Dismiss the soft keyboard without leaving the screen (ESC closes the IME)."""
+    subprocess.run(ADB + ['input', 'keyevent', '111'], capture_output=True)
+    time.sleep(0.8)
+
+
+def raw_screen():
+    """screencap without -p: 16-byte header (w, h, format, colorspace) then RGBA pixels."""
+    raw = subprocess.run(['adb', 'exec-out', 'screencap'], capture_output=True).stdout
+    if len(raw) < 16:
+        return None
+    w, h, fmt, _cs = struct.unpack('<IIII', raw[:16])
+    if fmt != 1 or w <= 0 or h <= 0:
+        return None
+    return w, h, raw[16:]
+
+
+def primary_fraction_in_band(top_frac=0.86, bottom_frac=1.0):
+    """Share of pixels in the bottom band that match the app's primary button colour."""
+    sc = raw_screen()
+    if not sc:
+        return None
+    w, h, data = sc
+    target = (0x0E, 0x6E, 0x6C)
+    y0, y1 = int(h * top_frac), int(h * bottom_frac)
+    hit = tot = 0
+    for y in range(y0, y1, 2):
+        base = y * w * 4
+        for x in range(0, w, 2):
+            i = base + x * 4
+            if i + 2 >= len(data):
+                continue
+            tot += 1
+            if (abs(data[i] - target[0]) < 14 and abs(data[i + 1] - target[1]) < 14
+                    and abs(data[i + 2] - target[2]) < 14):
+                hit += 1
+    return (hit / tot) if tot else None
+
+
+def check_button_visible(label):
+    frac = primary_fraction_in_band()
+    ok = frac is not None and frac > 0.20
+    print('CHECK %-34s %s (primary pixels in bottom band: %s)' %
+          (label, 'OK' if ok else 'FAILED', 'n/a' if frac is None else round(frac, 3)))
+    return ok
+
+
 def type_into_search(text):
     # the search box is the only EditText on the picker
     for n in nodes(dump()):
@@ -111,6 +158,7 @@ def type_into_search(text):
         subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_DEL'], capture_output=True)
     input_text(text)
     time.sleep(2)
+    close_ime()
 
 
 def wait_for(needle, timeout=90):
@@ -162,10 +210,10 @@ shot('02-picker')
 print('== normal symptoms: fever + cough')
 type_into_search('fever')
 shot('03-search-fever')
-if not tap_text('سخونية'):
+if not tap_text('سخونية', exact=True):
     failures.append('pick fever')
 type_into_search('cough')
-if not tap_text('كحة'):
+if not tap_text('كحة', exact=True):
     failures.append('pick cough')
 shot('04-two-selected')
 
@@ -185,13 +233,13 @@ else:
 print('== mandatory scenario: chest pain + dyspnea (the search box matches the English HPO term)')
 back()
 type_into_search('chest pain')
-if not tap_text('وجع في الصدر'):
+if not tap_text('وجع في الصدر', exact=True):
     failures.append('pick chest pain')
 type_into_search('dyspnea')
-if not tap_text('ضيق نفس'):
+if not tap_text('ضيق نفس', exact=True):
     failures.append('pick shortness of breath')
 shot('06-two-red-flags-selected')
-if not check(dump(), [CTA], 'primary button visible after picking'):
+if not check_button_visible('primary button visible after picking'):
     failures.append('button hidden after picking')
 if not open_results():
     failures.append('open emergency results')
