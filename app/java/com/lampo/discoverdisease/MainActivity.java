@@ -418,7 +418,10 @@ public class MainActivity extends Activity {
         r.box.setText(sel ? "✓" : "");
         r.box.setBackground(Ui.round(sel ? Ui.PRIMARY : 0xFFFFFFFF, sel ? Ui.PRIMARY : Ui.LINE, 8, MainActivity.this));
         r.title.setText(t.label());
-        if (t.ar != null && !t.ar.isEmpty() && t.en != null && !t.en.equals(t.ar)) {
+        if (t.ar == null || t.ar.isEmpty()) {
+            r.sub.setText("الاسم العربي غير متوفر");
+            r.sub.setVisibility(View.VISIBLE);
+        } else if (t.en != null && !t.en.equals(t.ar)) {
             r.sub.setText(t.en);
             r.sub.setVisibility(View.VISIBLE);
         } else {

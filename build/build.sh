@@ -53,10 +53,10 @@ echo "== sign"
 PASS=$(cat "$KSPASS_FILE")
 "$BT/apksigner" sign --ks "$KS" --ks-key-alias "$ALIAS" --ks-pass "pass:$PASS" \
     --key-pass "pass:$PASS" --v2-signing-enabled true --v3-signing-enabled true \
-    --out "$OUT/discover-your-disease-2.5.apk" build/aligned.apk 2>&1 | tail -10
+    --out "$OUT/discover-your-disease-2.6.apk" build/aligned.apk 2>&1 | tail -10
 echo "== verify"
-"$BT/apksigner" verify --print-certs "$OUT/discover-your-disease-2.5.apk" 2>&1 | head -20
-ls -l "$OUT/discover-your-disease-2.5.apk"
-unzip -l "$OUT/discover-your-disease-2.5.apk" | grep -E 'classes.dex|disease.db.gz|AndroidManifest' 
+"$BT/apksigner" verify --print-certs "$OUT/discover-your-disease-2.6.apk" 2>&1 | head -20
+ls -l "$OUT/discover-your-disease-2.6.apk"
+unzip -l "$OUT/discover-your-disease-2.6.apk" | grep -E 'classes.dex|disease.db.gz|AndroidManifest' 
 echo "== size"
-du -h "$OUT/discover-your-disease-2.5.apk"
+du -h "$OUT/discover-your-disease-2.6.apk"
