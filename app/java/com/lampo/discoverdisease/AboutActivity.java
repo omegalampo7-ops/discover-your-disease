@@ -64,7 +64,7 @@ public class AboutActivity extends Activity {
         add(box, "أسماء الأعراض بالعربي", s.meta.get("ar_labels_source") + ". الأعراض الشائعة اتراجعت واتصلحت يدوياً، والباقي زي ما المصدر نشرها.");
         add(box, "Orphanet", "بيانات الأمراض النادرة وروابطها. الترخيص: CC BY 4.0 — https://www.orphadata.com/\n" + s.meta.get("orphanet_license"));
         add(box, "MedlinePlus", "لينكات للقراءة بس، مفيش نص منسوخ. المصدر: U.S. National Library of Medicine. \"Source: National Library of Medicine\".");
-        add(box, "Wikidata", "أسماء الأمراض بالعربي بس، تحت ترخيص CC0 — https://www.wikidata.org/");
+        add(box, "Wikidata", "أسماء الأمراض بالعربي بس، تحت ترخيص CC0 — https://www.wikidata.org/\n\nعدد الأمراض اللي ليها اسم عربي: " + s.meta.get("n_dis_ar") + " من " + s.meta.get("n_dis") + ". الباقي بيتعرض بالاسم العلمي الإنجليزي زي ما هو في المصدر، لأننا مش بنخترع ترجمات طبية.");
         add(box, "أرقام الطوارئ في مصر", "الإسعاف: 123\nالشرطة: 122\nخط دعم الصحة النفسية: 08008880700");
         add(box, "النسخة", "نسخة التطبيق: 1.0 (1)\nالفهرس اتبني: " + s.meta.get("built"));
         setContentView(root);

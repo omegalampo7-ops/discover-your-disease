@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
     private List<Store.Term> shown = new ArrayList<Store.Term>();
     private int cat = 0;
     private String query = "";
+    private LinearLayout diseaseBox;
     private BaseAdapter adapter;
     private TextView countText, goButton, selectedText, listNote;
     private ListView list;
@@ -118,6 +119,13 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         sp.setMargins(p, Ui.dp(this, 10), p, Ui.dp(this, 6));
         root.addView(search, sp);
+
+        diseaseBox = new LinearLayout(this);
+        diseaseBox.setOrientation(LinearLayout.VERTICAL);
+        diseaseBox.setVisibility(View.GONE);
+        LinearLayout.LayoutParams dbp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dbp.setMargins(p, 0, p, Ui.dp(this, 6));
+        root.addView(diseaseBox, dbp);
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             public void onTextChanged(CharSequence s, int a, int b, int c) {
@@ -321,11 +329,63 @@ public class MainActivity extends Activity {
             }
         }
         if (adapter != null) adapter.notifyDataSetChanged();
+        fillDiseaseMatches();
         updatePicked();
     }
 
     private final android.os.Handler searchHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable searchTask = new Runnable() { public void run() { refresh(); } };
+
+    /** Diseases whose name matches what the user typed, shown above the symptom list. */
+    private void fillDiseaseMatches() {
+        if (diseaseBox == null) return;
+        diseaseBox.removeAllViews();
+        String q = query == null ? "" : query.trim();
+        if (q.length() < 2 || store.meta.isEmpty()) { diseaseBox.setVisibility(View.GONE); return; }
+        final java.util.List<Store.Disease> hits = store.searchDiseases(q, 5);
+        if (hits.isEmpty()) { diseaseBox.setVisibility(View.GONE); return; }
+        diseaseBox.addView(Ui.text(this, "أمراض فيها \"" + q + "\"", 12, Ui.TEXT2, true));
+        for (final Store.Disease d : hits) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setBackground(Ui.round(Ui.CARD, Ui.LINE, 10, this));
+            row.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
+            row.addView(Ui.text(this, d.label(), 14, Ui.TEXT, true));
+            if (d.ar != null && !d.ar.isEmpty()) row.addView(Ui.text(this, d.en, 11, Ui.TEXT2, false));
+            row.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { showDisease(d); }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, Ui.dp(this, 4), 0, 0);
+            diseaseBox.addView(row, lp);
+        }
+        diseaseBox.setVisibility(View.VISIBLE);
+    }
+
+    private void showDisease(final Store.Disease d) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        int p = Ui.dp(this, 16);
+        box.setPadding(p, p, p, p);
+        box.addView(Ui.text(this, d.label(), 17, Ui.TEXT, true));
+        if (d.ar != null && !d.ar.isEmpty()) box.addView(Ui.text(this, d.en, 12, Ui.TEXT2, false));
+        box.addView(Ui.spacer(this, 6));
+        box.addView(Ui.text(this, "مرض مسجّل في " + d.srcLabel() + " · " + d.n + " عرض موثّق. ده مرجع تعليمي مش تشخيص، ولو عندك أعراض كشف عند دكتور.", 12, Ui.TEXT2, false));
+        box.addView(Ui.spacer(this, 8));
+        final String url = d.url();
+        TextView srcBtn = Ui.button(this, "افتح المصدر الرسمي (" + d.srcLabel() + ")", Ui.PRIMARY, 0xFFFFFFFF);
+        srcBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.open(MainActivity.this, url); } });
+        box.addView(srcBtn, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 4, 0, 4));
+        final String ml = d.medlineUrl();
+        TextView mlBtn = Ui.button(this, "اقرا عنه على MedlinePlus", Ui.PRIMARY_LIGHT, Ui.PRIMARY);
+        mlBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.open(MainActivity.this, ml); } });
+        box.addView(mlBtn, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 4, 0, 4));
+        new AlertDialog.Builder(this)
+                .setView(box)
+                .setPositiveButton("تمام", null)
+                .show();
+    }
 
     private void hideKeyboard() {
         View v = getCurrentFocus();

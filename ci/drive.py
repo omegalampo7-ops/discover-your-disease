@@ -210,7 +210,7 @@ shot('02-picker')
 print('== normal symptoms: fever + cough')
 type_into_search('fever')
 shot('03-search-fever')
-if not tap_text('سخونية', exact=True):
+if not tap_text('سخونية / حرارة', exact=True):
     failures.append('pick fever')
 type_into_search('cough')
 if not tap_text('كحة', exact=True):
@@ -246,7 +246,7 @@ if not open_results():
 time.sleep(4)
 x = dump()
 shot('07-emergency')
-if not check(x, EMERGENCY + ['ألم في الصدر', 'ضيق نفس'], 'emergency guidance shown'):
+if not check(x, EMERGENCY + ['ألم الصدر', 'ضيق نفس'], 'emergency guidance shown'):
     failures.append('emergency')
 
 print('== repeat after back and coming back to the app')
@@ -269,19 +269,27 @@ if tap_text('المصدر: Orphanet') or tap_text('المصدر: OMIM'):
     check(x, ['افتح المصدر الرسمي', 'MedlinePlus'], 'detail dialog')
 
 print('== a search that matches nothing')
-back()
+subprocess.run(['adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity'], capture_output=True)
+time.sleep(3)
 type_into_search('zzzzqqqq')
 x = dump()
 shot('10-no-match')
 if not check(x, ['مفيش تطابق في القاعدة', 'ده مش معناه إن مفيش مرض'], 'no-match state'):
     failures.append('no match')
 
+print('== disease names in Arabic (search by the English term)')
+type_into_search('alport')
+x = dump()
+shot('11-disease-names-arabic')
+if not check(x, ['أمراض فيها', 'متلازمة آلبورت'], 'disease matches show Arabic names'):
+    failures.append('arabic disease names')
+
 print('== about screen')
 type_into_search('')
 if tap_text('عن التطبيق'):
     time.sleep(2)
     x = dump()
-    shot('11-about')
+    shot('12-about')
     check(x, ['Human Phenotype Ontology', 'CC BY 4.0', 'نسخة الأونتولوجي'], 'about sources')
 
 print('\nFAILURES:', failures if failures else 'none')

@@ -321,6 +321,24 @@ public class Store {
         return m;
     }
 
+    /** Diseases whose Arabic or English name contains the query (normalized match). */
+    public List<Disease> searchDiseases(String q, int limit) {
+        List<Disease> out = new ArrayList<Disease>();
+        String nq = norm(q);
+        if (nq.isEmpty()) return out;
+        Cursor c = db.rawQuery(
+                "SELECT id, en, ar, src, ext, n FROM dis WHERE enabled=1 AND (ar_n LIKE ? OR en_n LIKE ?) ORDER BY n DESC LIMIT ?",
+                new String[]{"%" + nq + "%", "%" + nq + "%", Integer.toString(limit)});
+        while (c.moveToNext()) {
+            Disease d = new Disease();
+            d.id = c.getInt(0); d.en = c.getString(1); d.ar = c.getString(2);
+            d.src = c.getString(3); d.ext = c.getString(4); d.n = c.getInt(5);
+            out.add(d);
+        }
+        c.close();
+        return out;
+    }
+
     public Disease disease(int id) {
         Cursor c = db.rawQuery("SELECT id, en, ar, src, ext, n FROM dis WHERE id=?", new String[]{Integer.toString(id)});
         Disease d = null;
