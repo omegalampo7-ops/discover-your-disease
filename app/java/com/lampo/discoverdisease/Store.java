@@ -198,13 +198,7 @@ public class Store {
         return r;
     }
 
-    private static String norm(String s) {
-        if (s == null) return "";
-        s = s.toLowerCase();
-        s = Normalizer.normalize(s, Normalizer.Form.NFKD).replaceAll("\\p{M}", "");
-        s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ة', 'ه').replace('ى', 'ي').replace('ئ', 'ي').replace('ؤ', 'و');
-        return s.trim();
-    }
+    private static String norm(String s) { return Core.norm(s); }
 
     /** Arabic + Egyptian synonym + English substring search over the selectable symptoms. */
     public List<Term> search(String q, int cat, int limit) {
@@ -246,7 +240,7 @@ public class Store {
         double[] w = new double[sel.length];
         double wsum = 0;
         for (int i = 0; i < sel.length; i++) {
-            w[i] = Math.log(1.0 + (double) nDis / Math.max(1, termNdis[sel[i]]));
+            w[i] = Core.weight(nDis, termNdis[sel[i]]);
             wsum += w[i];
         }
         Map<Integer, Res> acc = new HashMap<Integer, Res>();
@@ -265,21 +259,16 @@ public class Store {
                 Res r = acc.get(en.getKey());
                 if (r == null) { r = new Res(); r.did = en.getKey(); acc.put(en.getKey(), r); }
                 int f = en.getValue();
-                double p = f < 0 ? 0.5 : Math.min(1.0, f / 100.0);
-                r.score += p * w[i];
+                r.score += Core.presence(f) * w[i];
                 r.matched++;
                 r.detail.put(sel[i], f);
             }
         }
-        for (Res r : acc.values()) r.score = wsum > 0 ? r.score / wsum : 0;
+        for (Res r : acc.values()) r.score = Core.score(r.score, wsum);
         out.addAll(acc.values());
         java.util.Collections.sort(out, new java.util.Comparator<Res>() {
             public int compare(Res a, Res b) {
-                int c = Double.compare(b.score, a.score);
-                if (c != 0) return c;
-                c = b.matched - a.matched;
-                if (c != 0) return c;
-                return a.did - b.did;
+                return Core.compare(a.score, a.matched, a.did, b.score, b.matched, b.did);
             }
         });
         int keep = Math.min(out.size(), 60);
@@ -300,14 +289,7 @@ public class Store {
         return d;
     }
 
-    public String freqLabel(int f) {
-        if (f < 0) return "النسبة مش محددة في المصدر";
-        if (f >= 100) return "موجود في كل الحالات";
-        if (f >= 80) return "شائع جداً";
-        if (f >= 30) return "شائع";
-        if (f >= 5) return "أحياناً";
-        return "نادر";
-    }
+    public String freqLabel(int f) { return Core.freqLabel(f); }
 
     public int countWhere(int cat) {
         int n = 0;

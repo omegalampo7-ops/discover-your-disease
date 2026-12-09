@@ -1,0 +1,58 @@
+package com.lampo.discoverdisease;
+
+/**
+ * Pure logic with no Android dependencies, so it can be compiled and tested on a plain JVM
+ * (see ci/jvm/TestCore.java). The app and the tests run exactly this code.
+ */
+public final class Core {
+
+    /** Arabic/Egyptian search normalisation: lowercase, strip diacritics, unify alef/ya/ta-marbuta. */
+    public static String norm(String s) {
+        if (s == null) return "";
+        s = s.toLowerCase();
+        s = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKD).replaceAll("\\p{M}", "");
+        s = s.replace('\u0623', '\u0627').replace('\u0625', '\u0627').replace('\u0622', '\u0627')
+             .replace('\u0629', '\u0647').replace('\u0649', '\u064a')
+             .replace('\u0626', '\u064a').replace('\u0624', '\u0648');
+        return s.trim();
+    }
+
+    /** Inverse-document-frequency weight of a chosen symptom: rarer symptoms count for more. */
+    public static double weight(int diseases, int diseasesWithSymptom) {
+        return Math.log(1.0 + (double) diseases / Math.max(1, diseasesWithSymptom));
+    }
+
+    /** Frequency percent from the annotation (-1 = not stated by the source) mapped to a 0..1 share. */
+    public static double presence(int freqPercent) {
+        if (freqPercent < 0) return 0.5;
+        if (freqPercent > 100) return 1.0;
+        return freqPercent / 100.0;
+    }
+
+    /** Weighted match of one disease: matched share of the chosen symptoms, weighted by rarity. */
+    public static double score(double weightedSum, double weightSum) {
+        if (weightSum <= 0) return 0;
+        double s = weightedSum / weightSum;
+        if (s < 0) return 0;
+        if (s > 1) return 1;
+        return s;
+    }
+
+    /** Rank order: score, then how many chosen symptoms matched, then a stable id order. */
+    public static int compare(double scoreA, int matchedA, int idA, double scoreB, int matchedB, int idB) {
+        int c = matchedB - matchedA;          // diseases that explain more of your symptoms come first
+        if (c != 0) return c;
+        c = Double.compare(scoreB, scoreA);   // then the ones where those symptoms are most typical
+        if (c != 0) return c;
+        return idA - idB;
+    }
+
+    public static String freqLabel(int f) {
+        if (f < 0) return "النسبة مش محددة في المصدر";
+        if (f >= 100) return "موجود في كل الحالات";
+        if (f >= 80) return "شائع جداً";
+        if (f >= 30) return "شائع";
+        if (f >= 5) return "أحياناً";
+        return "نادر";
+    }
+}

@@ -99,6 +99,7 @@ public class ResultsActivity extends Activity {
         note.addView(Ui.text(this, "مبني على " + store.meta.get("n_dis") + " مرض مسجّل علمياً بأعراضه الموثقة (Human Phenotype Ontology). "
                 + "ده مش كل الأمراض: أمراض شائعة زي البرد العادي ممكن متكونش موجودة، ولو العرض بسيط ومش في القائمة لازم تكشف عند دكتور.", 13, Ui.TEXT2, false));
         note.addView(Ui.text(this, "النسبة تحت = قد إيه الأعراض اللي اخترتها شائعة في المرض ده حسب المصدر. مش احتمال إنك مصاب بيه.", 13, Ui.TEXT2, false));
+        note.addView(Ui.text(this, "الترتيب: الأمراض اللي فيها كل أعراضك الأول. خد بالك إن أعراض عامة زي السخونية والتعب موجودة في آلاف الأمراض، فالعرض النادر هو اللي بيرجّح مرض عن مرض.", 13, Ui.TEXT2, false));
         headBox.addView(note, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
         root.addView(headScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 

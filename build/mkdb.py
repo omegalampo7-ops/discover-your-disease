@@ -248,7 +248,7 @@ for i, hp in enumerate(sorted(used)):
     cat = category_of(hp)
     par = t['isa'][0] if t['isa'] else None
     parent_of[hp] = par
-    selectable = 0 if hp in catids else 1
+    selectable = 0 if (hp in catids or hp == ROOT) else 1
     rows.append((tid, hp, t['name'], ARFIX.get(hp, ar.get(hp, '')), SYN.get(hp, '').replace('?', '').strip(','),
                  cat_index.get(cat) if cat else None, None, used[hp], selectable))
 db.executemany('INSERT INTO terms VALUES(?,?,?,?,?,?,?,?,?)', rows)
