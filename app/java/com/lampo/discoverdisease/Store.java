@@ -33,16 +33,20 @@ public class Store {
     }
 
     public static class Disease {
-        public int id, n;
+        public int id, n, kind;   // kind: 1 = حالة شائعة (Wikidata), 0 = مرض نادر/وراثي موثّق (HPO)
         public String en, ar, src, ext;
         public String label() { return ar == null || ar.isEmpty() ? en : ar; }
+        public boolean common() { return kind == 1; }
+        public String kindLabel() { return kind == 1 ? "حالة شائعة" : "نوع نادر"; }
         public String srcLabel() {
+            if ("WD".equals(src)) return "حالات شائعة — ويكيداتا";
             if ("ORPHA".equals(src)) return "Orphanet";
             if ("OMIM".equals(src)) return "OMIM";
             if ("DECIPHER".equals(src)) return "DECIPHER";
             return src;
         }
         public String url() {
+            if ("WD".equals(src)) return "https://www.wikidata.org/wiki/" + ext;
             if ("ORPHA".equals(src)) return "https://www.orpha.net/en/disease/detail/" + ext;
             if ("OMIM".equals(src)) return "https://www.omim.org/entry/" + ext;
             if ("DECIPHER".equals(src)) return "https://www.deciphergenomics.org/";
@@ -303,7 +307,7 @@ public class Store {
         Map<Integer, Disease> m = new HashMap<Integer, Disease>();
         for (int i = 0; i < list.size(); i += 400) {
             int end = Math.min(i + 400, list.size());
-            StringBuilder sb = new StringBuilder("SELECT id, en, ar, src, ext, n FROM dis WHERE id IN (");
+            StringBuilder sb = new StringBuilder("SELECT id, en, ar, src, ext, n, kind FROM dis WHERE id IN (");
             for (int j = i; j < end; j++) {
                 if (j > i) sb.append(",");
                 sb.append(list.get(j).did);
@@ -313,7 +317,7 @@ public class Store {
             while (c.moveToNext()) {
                 Disease d = new Disease();
                 d.id = c.getInt(0); d.en = c.getString(1); d.ar = c.getString(2);
-                d.src = c.getString(3); d.ext = c.getString(4); d.n = c.getInt(5);
+                d.src = c.getString(3); d.ext = c.getString(4); d.n = c.getInt(5); d.kind = c.getInt(6);
                 m.put(d.id, d);
             }
             c.close();
@@ -327,12 +331,12 @@ public class Store {
         String nq = norm(q);
         if (nq.isEmpty()) return out;
         Cursor c = db.rawQuery(
-                "SELECT id, en, ar, src, ext, n FROM dis WHERE enabled=1 AND (ar_n LIKE ? OR en_n LIKE ?) ORDER BY n DESC LIMIT ?",
+                "SELECT id, en, ar, src, ext, n, kind FROM dis WHERE enabled=1 AND (ar_n LIKE ? OR en_n LIKE ?) ORDER BY n DESC LIMIT ?",
                 new String[]{"%" + nq + "%", "%" + nq + "%", Integer.toString(limit)});
         while (c.moveToNext()) {
             Disease d = new Disease();
             d.id = c.getInt(0); d.en = c.getString(1); d.ar = c.getString(2);
-            d.src = c.getString(3); d.ext = c.getString(4); d.n = c.getInt(5);
+            d.src = c.getString(3); d.ext = c.getString(4); d.n = c.getInt(5); d.kind = c.getInt(6);
             out.add(d);
         }
         c.close();
@@ -340,12 +344,12 @@ public class Store {
     }
 
     public Disease disease(int id) {
-        Cursor c = db.rawQuery("SELECT id, en, ar, src, ext, n FROM dis WHERE id=?", new String[]{Integer.toString(id)});
+        Cursor c = db.rawQuery("SELECT id, en, ar, src, ext, n, kind FROM dis WHERE id=?", new String[]{Integer.toString(id)});
         Disease d = null;
         if (c.moveToFirst()) {
             d = new Disease();
             d.id = c.getInt(0); d.en = c.getString(1); d.ar = c.getString(2);
-            d.src = c.getString(3); d.ext = c.getString(4); d.n = c.getInt(5);
+            d.src = c.getString(3); d.ext = c.getString(4); d.n = c.getInt(5); d.kind = c.getInt(6);
         }
         c.close();
         return d;

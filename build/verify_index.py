@@ -14,14 +14,23 @@ def check(name, ok, detail=''):
 n_dis = q('SELECT count(*) FROM dis')
 n_ann = q('SELECT count(*) FROM ann')
 n_terms = q('SELECT count(*) FROM terms')
-check('disease count = 12,867', n_dis == 12867, n_dis)
-check('annotation count = 267,580', n_ann == 267580, n_ann)
+check('disease count = 12,928', n_dis == 12928, n_dis)
+check('annotation count = 267,954', n_ann == 267954, n_ann)
 check('symptom count = 11,560', n_terms == 11560, n_terms)
 
 check('every disease has at least one symptom',
       q('SELECT count(*) FROM dis d WHERE NOT EXISTS (SELECT 1 FROM ann a WHERE a.dis=d.id)') == 0)
 check('no disease without a source id',
-      q("SELECT count(*) FROM dis WHERE src NOT IN ('OMIM','ORPHA','DECIPHER') OR ext=''") == 0)
+      q("SELECT count(*) FROM dis WHERE src NOT IN ('OMIM','ORPHA','DECIPHER','WD') OR ext=''") == 0)
+check('61 common conditions', q("SELECT count(*) FROM dis WHERE src='WD' AND kind=1") == 61,
+      q("SELECT count(*) FROM dis WHERE src='WD'"))
+check('every Wikidata row has a QID', q("SELECT count(*) FROM dis WHERE src='WD' AND ext NOT GLOB 'Q[0-9]*'") == 0)
+check('every HPO row is marked rare', q("SELECT count(*) FROM dis WHERE src<>'WD' AND kind<>0") == 0)
+check('no duplicate Wikidata items', q("SELECT count(*) FROM (SELECT ext FROM dis WHERE src='WD' GROUP BY ext HAVING count(*)>1)") == 0)
+check('every common condition has >= 2 symptoms',
+      q("SELECT count(*) FROM dis d WHERE d.src='WD' AND (SELECT count(*) FROM ann a WHERE a.dis=d.id) < 2") == 0)
+check('every common-condition symptom is pickable',
+      q("SELECT count(*) FROM ann a JOIN dis d ON d.id=a.dis JOIN terms t ON t.id=a.term WHERE d.src='WD' AND t.selectable<>1") == 0)
 check('no duplicate disease-symptom pairs',
       q('SELECT count(*) FROM (SELECT term,dis FROM ann GROUP BY term,dis HAVING count(*)>1)') == 0)
 check('frequencies are -1 or 1..100',

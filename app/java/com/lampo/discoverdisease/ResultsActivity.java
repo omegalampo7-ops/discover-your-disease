@@ -119,8 +119,8 @@ public class ResultsActivity extends Activity {
         }
 
         LinearLayout note = Ui.card(this);
-        note.addView(Ui.text(this, "مبني على " + store.meta.get("n_dis") + " مرض مسجّل علمياً بأعراضه الموثقة (Human Phenotype Ontology). "
-                + "ده مش كل الأمراض: أمراض شائعة زي البرد العادي ممكن متكونش موجودة، ولو العرض بسيط ومش في القائمة لازم تكشف عند دكتور.", 13, Ui.TEXT2, false));
+        note.addView(Ui.text(this, "مبني على " + store.meta.get("n_dis") + " مرض: " + store.meta.get("n_dis_hpo") + " مرض نادر/وراثي موثّق (Human Phenotype Ontology) و" + store.meta.get("n_dis_common") + " حالة شائعة (أعراضها من ويكيداتا، CC0). "
+                + "ده مش كل الأمراض: حالات شائعة زي ارتفاع الضغط والسكتة ممكن متكونش موجودة، ولو العرض بسيط ومش في القائمة لازم تكشف عند دكتور.", 13, Ui.TEXT2, false));
         note.addView(Ui.text(this, "الفهرس ده بيوصف ارتباطات مسجّلة في المصادر العلمية بين أعراض وأمراض — مش احتمال إصابة شخص بعينه، ومش تقدير لحالتك.", 13, Ui.TEXT2, false));
         note.addView(Ui.text(this, "الأمراض مرتبة أبجدياً بالاسم، والترتيب مش معناه إن اللي فوق أقرب ليك. اختار من النتايج اللي تشوفه محتاج تسأل عنه دكتور.", 13, Ui.TEXT2, false));
         headBox.addView(note, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
@@ -170,6 +170,9 @@ public class ResultsActivity extends Activity {
                 card.addView(sub);
 
 
+                TextView kind = Ui.text(ResultsActivity.this, r.d.kindLabel(), 11, r.d.common() ? 0xFF0F6E5C : Ui.TEXT2, true);
+                card.addView(kind);
+
                 String src = r.d.srcLabel();
                 card.addView(Ui.text(ResultsActivity.this, "المصدر: " + src + " · " + r.d.src + ":" + r.d.ext, 11, Ui.TEXT2, false));
                 return card;
@@ -217,6 +220,7 @@ public class ResultsActivity extends Activity {
 
         box.addView(Ui.text(this, r.d.label(), 17, Ui.TEXT, true));
         if (r.d.ar != null && !r.d.ar.isEmpty()) box.addView(Ui.text(this, r.d.en, 12, Ui.TEXT2, false));
+        box.addView(Ui.text(this, r.d.kindLabel() + (r.d.common() ? "" : " — مرض موثّق في قواعد الأمراض النادرة/الوراثية"), 11, Ui.TEXT2, false));
         box.addView(Ui.spacer(this, 8));
         box.addView(Ui.text(this, "الأعراض اللي انت اخترتها وموجودة في المرض ده:", 13, Ui.TEXT2, false));
         for (Map.Entry<Integer, Integer> e : r.detail.entrySet()) {
@@ -224,11 +228,11 @@ public class ResultsActivity extends Activity {
             box.addView(Ui.text(this, line, 14, Ui.TEXT, false));
         }
         box.addView(Ui.spacer(this, 10));
-        box.addView(Ui.text(this, "المرض ده متسجل بـ" + r.d.n + " عرض في المصدر. التفاصيل والمصدر الرسمي من اللينكات تحت.", 12, Ui.TEXT2, false));
+        box.addView(Ui.text(this, (r.d.common() ? "الحالة دي متسجلة بـ" : "المرض ده متسجل بـ") + r.d.n + " عرض في المصدر. التفاصيل والمصدر الرسمي من اللينكات تحت.", 12, Ui.TEXT2, false));
         box.addView(Ui.spacer(this, 8));
 
         final String url = r.d.url();
-        TextView srcBtn = Ui.button(this, "افتح المصدر الرسمي (" + r.d.srcLabel() + ")", Ui.PRIMARY, 0xFFFFFFFF);
+        TextView srcBtn = Ui.button(this, r.d.common() ? "افتح الحالة على ويكيداتا (CC0)" : "افتح المصدر الرسمي (" + r.d.srcLabel() + ")", Ui.PRIMARY, 0xFFFFFFFF);
         srcBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.open(ResultsActivity.this, url); } });
         box.addView(srcBtn, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 4, 0, 4));
 
