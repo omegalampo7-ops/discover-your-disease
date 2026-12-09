@@ -158,12 +158,12 @@ if find(x, '%'):
 else:
     print('CHECK no percentage / no score on screen        OK')
 
-print('== mandatory scenario: chest pain + shortness of breath')
+print('== mandatory scenario: chest pain + dyspnea (the search box matches the English HPO term)')
 back()
 type_into_search('chest pain')
 if not tap_text('وجع في الصدر'):
     failures.append('pick chest pain')
-type_into_search('shortness of breath')
+type_into_search('dyspnea')
 if not tap_text('ضيق نفس'):
     failures.append('pick shortness of breath')
 shot('06-two-red-flags-selected')
