@@ -164,7 +164,12 @@ public class Ui {
             p.setColor(LINE);
             canvas.drawRoundRect(0, 0, w, h, h / 2f, h / 2f, p);
             p.setColor(frac >= 0.66f ? 0xFF2E7D32 : frac >= 0.4f ? 0xFFE08A00 : 0xFFB3261E);
-            canvas.drawRoundRect(0, 0, Math.max(h, w * frac), h, h / 2f, h / 2f, p);
+            float fw = Math.max(h, w * frac);
+            // في واجهة عربية الشريط بيمتلا من اليمين
+            boolean rtl = false;
+            try { rtl = getLayoutDirection() == android.view.View.LAYOUT_DIRECTION_RTL; } catch (Throwable t) { }
+            if (rtl) canvas.drawRoundRect(w - fw, 0, w, h, h / 2f, h / 2f, p);
+            else canvas.drawRoundRect(0, 0, fw, h, h / 2f, h / 2f, p);
         }
     }
 

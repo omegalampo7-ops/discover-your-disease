@@ -376,6 +376,55 @@ public class Store {
 
     public String freqLabel(int f) { return Core.freqLabel(f); }
 
+    /** أعراض المرض نفسه من المصدر، الأعلى تكراراً الأول: {termId, freqPercent}. */
+    public List<int[]> symptomsOf(int did, int limit) {
+        List<int[]> out = new ArrayList<int[]>();
+        Cursor c = db.rawQuery("SELECT term, freq FROM ann WHERE dis=? ORDER BY freq DESC, term ASC LIMIT ?",
+                new String[]{Integer.toString(did), Integer.toString(limit)});
+        while (c.moveToNext()) out.add(new int[]{c.getInt(0), c.getInt(1)});
+        c.close();
+        return out;
+    }
+
+    /** كل الأمراض المفعلة، مرتبة بالاسم اللي المستخدم بيقراه. كاش لشاشة دليل الأمراض. */
+    private List<Disease> allDis;
+    private String[] allDisN;
+
+    public synchronized List<Disease> allDiseases() {
+        if (allDis != null) return allDis;
+        List<Disease> out = new ArrayList<Disease>();
+        Cursor c = db.rawQuery("SELECT id, en, ar, src, ext, n, kind FROM dis WHERE enabled=1", null);
+        while (c.moveToNext()) {
+            Disease dd = new Disease();
+            dd.id = c.getInt(0); dd.en = c.getString(1); dd.ar = c.getString(2);
+            dd.src = c.getString(3); dd.ext = c.getString(4); dd.n = c.getInt(5); dd.kind = c.getInt(6);
+            out.add(dd);
+        }
+        c.close();
+        java.util.Collections.sort(out, new java.util.Comparator<Disease>() {
+            public int compare(Disease a, Disease b) { return Core.compareNames(a.label(), b.label()); }
+        });
+        String[] nm = new String[out.size()];
+        for (int i = 0; i < out.size(); i++) nm[i] = Core.norm(out.get(i).label()) + "\u0000" + Core.norm(out.get(i).en);
+        allDisN = nm;
+        allDis = out;
+        return allDis;
+    }
+
+    /** بحث في الدليل بالاسم العربي أو الإنجليزي. limit<=0 يعني كل النتايج. */
+    public List<Disease> filterAll(String q, int limit) {
+        List<Disease> all = allDiseases();
+        String nq = Core.norm(q == null ? "" : q);
+        List<Disease> out = new ArrayList<Disease>();
+        for (int i = 0; i < all.size(); i++) {
+            if (nq.isEmpty() || allDisN[i].contains(nq)) {
+                out.add(all.get(i));
+                if (limit > 0 && out.size() >= limit) break;
+            }
+        }
+        return out;
+    }
+
     public int countWhere(int cat) {
         int n = 0;
         for (int id = 1; id <= nTerms; id++) if (termSel[id] && (cat <= 0 || termCat[id] == cat)) n++;

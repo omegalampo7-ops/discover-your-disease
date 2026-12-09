@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.lampo.discoverdisease"
-    android:versionCode="18"
-    android:versionName="2.7">
+    android:versionCode="19"
+    android:versionName="2.8">
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="35" />
 
@@ -29,5 +29,7 @@
         <activity android:name=".ResultsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".AboutActivity" android:exported="false" />
         <activity android:name=".HistoryActivity" android:exported="false" />
+        <activity android:name=".DiseaseActivity" android:exported="false" />
+        <activity android:name=".BrowseActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

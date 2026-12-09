@@ -157,6 +157,27 @@ public class MainActivity extends Activity {
         sp.setMargins(p, Ui.dp(this, 12), p, Ui.dp(this, 6));
         root.addView(searchWrap, sp);
 
+        // دليل الأمراض: مدخل تاني للتطبيق من غير ما تختار أعراض
+        LinearLayout browseRow = new LinearLayout(this);
+        browseRow.setOrientation(LinearLayout.HORIZONTAL);
+        browseRow.setGravity(Gravity.CENTER_VERTICAL);
+        browseRow.setBackground(Ui.round(Ui.CARD, Ui.LINE, 14, this));
+        Ui.lift(browseRow, 2);
+        int brx = Ui.dp(this, 12), bry = Ui.dp(this, 9);
+        browseRow.setPadding(brx, bry, brx, bry);
+        LinearLayout browseTexts = new LinearLayout(this);
+        browseTexts.setOrientation(LinearLayout.VERTICAL);
+        browseTexts.addView(Ui.text(this, "دليل الأمراض", 14, Ui.TEXT, true));
+        browseTexts.addView(Ui.text(this, "دوّر باسم المرض في كل الأمراض المسجلة", 11, Ui.TEXT2, false));
+        browseRow.addView(browseTexts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        browseRow.addView(Ui.text(this, "‹", 20, Ui.PRIMARY, true));
+        browseRow.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { startActivity(new Intent(MainActivity.this, BrowseActivity.class)); }
+        });
+        LinearLayout.LayoutParams brp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        brp.setMargins(p, 0, p, Ui.dp(this, 6));
+        root.addView(browseRow, brp);
+
         diseaseBox = new LinearLayout(this);
         diseaseBox.setOrientation(LinearLayout.VERTICAL);
         diseaseBox.setVisibility(View.GONE);
@@ -379,29 +400,9 @@ public class MainActivity extends Activity {
     }
 
     private void showDisease(final Store.Disease d) {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        int p = Ui.dp(this, 16);
-        box.setPadding(p, p, p, p);
-        box.addView(Ui.text(this, d.label(), 17, Ui.TEXT, true));
-        if (d.ar != null && !d.ar.isEmpty()) box.addView(Ui.text(this, d.en, 12, Ui.TEXT2, false));
-        box.addView(Ui.text(this, d.kindLabel() + (d.common() ? " — أعراضها من ويكيداتا (CC0)" : " — مرض موثّق في قواعد الأمراض النادرة/الوراثية"), 11, Ui.TEXT2, false));
-        box.addView(Ui.spacer(this, 6));
-        box.addView(Ui.text(this, (d.common() ? "حالة مسجّلة في " : "مرض مسجّل في ") + d.srcLabel() + " · " + d.n + " عرض موثّق. ده مرجع تعليمي مش تشخيص، ولو عندك أعراض كشف عند دكتور.", 12, Ui.TEXT2, false));
-        box.addView(Ui.spacer(this, 8));
-        final String url = d.url();
-        TextView srcBtn = Ui.button(this, d.common() ? "افتح الحالة على ويكيداتا (CC0)" : "افتح المصدر الرسمي (" + d.srcLabel() + ")", Ui.PRIMARY, 0xFFFFFFFF);
-        srcBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.open(MainActivity.this, url); } });
-        box.addView(srcBtn, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 4, 0, 4));
-        final String ml = d.medlineUrl();
-        TextView mlBtn = Ui.button(this, "اقرا عنه على MedlinePlus", Ui.PRIMARY_LIGHT, Ui.PRIMARY);
-        mlBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.open(MainActivity.this, ml); } });
-        box.addView(mlBtn, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 4, 0, 4));
-        new AlertDialog.Builder(this)
-                .setView(box)
-                .setPositiveButton("تمام", null)
-                .show();
+        Intent it = new Intent(this, DiseaseActivity.class);
+        it.putExtra(DiseaseActivity.EXTRA_DIS, d.id);
+        startActivity(it);
     }
 
     private void hideKeyboard() {

@@ -193,6 +193,7 @@ public class ResultsActivity extends Activity {
 
                 String src = r.d.srcLabel();
                 card.addView(Ui.text(ResultsActivity.this, "المصدر: " + src + " · " + r.d.src + ":" + r.d.ext, 11, Ui.TEXT2, false));
+                card.addView(Ui.text(ResultsActivity.this, "التفاصيل والمصدر ›", 12, Ui.PRIMARY, true));
                 return card;
             }
         };
@@ -271,37 +272,19 @@ public class ResultsActivity extends Activity {
     }
 
     private void showDetail(Store.Res r) {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        int p = Ui.dp(this, 16);
-        box.setPadding(p, p, p, p);
-
-        box.addView(Ui.text(this, r.d.label(), 17, Ui.TEXT, true));
-        if (r.d.ar != null && !r.d.ar.isEmpty()) box.addView(Ui.text(this, r.d.en, 12, Ui.TEXT2, false));
-        box.addView(Ui.text(this, r.d.kindLabel() + (r.d.common() ? "" : " — مرض موثّق في قواعد الأمراض النادرة/الوراثية"), 11, Ui.TEXT2, false));
-        box.addView(Ui.spacer(this, 8));
-        box.addView(Ui.text(this, "الأعراض اللي انت اخترتها وموجودة في المرض ده:", 13, Ui.TEXT2, false));
+        int n = r.detail.size();
+        int[] mt = new int[n], mf = new int[n];
+        int i = 0;
         for (Map.Entry<Integer, Integer> e : r.detail.entrySet()) {
-            String line = "• " + store.nameAr(e.getKey()) + " — " + store.freqLabel(e.getValue());
-            box.addView(Ui.text(this, line, 14, Ui.TEXT, false));
+            mt[i] = e.getKey();
+            mf[i] = e.getValue();
+            i++;
         }
-        box.addView(Ui.spacer(this, 10));
-        box.addView(Ui.text(this, (r.d.common() ? "الحالة دي متسجلة بـ" : "المرض ده متسجل بـ") + r.d.n + " عرض في المصدر. التفاصيل والمصدر الرسمي من اللينكات تحت.", 12, Ui.TEXT2, false));
-        box.addView(Ui.spacer(this, 8));
-
-        final String url = r.d.url();
-        TextView srcBtn = Ui.button(this, r.d.common() ? "افتح الحالة على ويكيداتا (CC0)" : "افتح المصدر الرسمي (" + r.d.srcLabel() + ")", Ui.PRIMARY, 0xFFFFFFFF);
-        srcBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.open(ResultsActivity.this, url); } });
-        box.addView(srcBtn, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 4, 0, 4));
-
-        final String ml = r.d.medlineUrl();
-        TextView mlBtn = Ui.button(this, "اقرا عن المرض على MedlinePlus", Ui.PRIMARY_LIGHT, Ui.PRIMARY);
-        mlBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.open(ResultsActivity.this, ml); } });
-        box.addView(mlBtn, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 4, 0, 4));
-
-        ScrollView sc = new ScrollView(this);
-        sc.addView(box);
-        new AlertDialog.Builder(this).setView(sc).setPositiveButton("إغلاق", null).show();
+        Intent it = new Intent(this, DiseaseActivity.class);
+        it.putExtra(DiseaseActivity.EXTRA_DIS, r.d.id);
+        it.putExtra(DiseaseActivity.EXTRA_TERMS, mt);
+        it.putExtra(DiseaseActivity.EXTRA_FREQS, mf);
+        it.putExtra(DiseaseActivity.EXTRA_SELN, sel.length);
+        startActivity(it);
     }
 }
