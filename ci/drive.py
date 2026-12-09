@@ -284,13 +284,30 @@ shot('11-disease-names-arabic')
 if not check(x, ['أمراض فيها', 'متلازمة آلبورت'], 'disease matches show Arabic names'):
     failures.append('arabic disease names')
 
+print('== common conditions (2.x): kind label in the name-search dialog')
+type_into_search('influenza')
+x = dump()
+shot('11b-common-condition')
+if not check(x, ['أمراض فيها', 'إنفلونزا'], 'common condition found by name'):
+    failures.append('common condition search')
+if tap_text('إنفلونزا', exact=True):
+    time.sleep(2)
+    x = dump()
+    shot('11c-common-condition-dialog')
+    if not check(x, ['حالة شائعة', 'ويكيداتا'], 'dialog says حالة شائعة + ويكيداتا'):
+        failures.append('common kind label')
+    tap_text('تمام')
+    time.sleep(1)
+else:
+    failures.append('tap common condition')
+
 print('== about screen')
 type_into_search('')
 if tap_text('عن التطبيق'):
     time.sleep(2)
     x = dump()
     shot('12-about')
-    check(x, ['Human Phenotype Ontology', 'CC BY 4.0', 'نسخة الأونتولوجي'], 'about sources')
+    check(x, ['Human Phenotype Ontology', 'CC BY 4.0', 'نسخة الأونتولوجي', 'حالات شائعة'], 'about sources')
 
 print('\nFAILURES:', failures if failures else 'none')
 sys.exit(1 if failures else 0)

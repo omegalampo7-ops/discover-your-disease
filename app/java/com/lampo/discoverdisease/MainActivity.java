@@ -370,11 +370,12 @@ public class MainActivity extends Activity {
         box.setPadding(p, p, p, p);
         box.addView(Ui.text(this, d.label(), 17, Ui.TEXT, true));
         if (d.ar != null && !d.ar.isEmpty()) box.addView(Ui.text(this, d.en, 12, Ui.TEXT2, false));
+        box.addView(Ui.text(this, d.kindLabel() + (d.common() ? " — أعراضها من ويكيداتا (CC0)" : " — مرض موثّق في قواعد الأمراض النادرة/الوراثية"), 11, Ui.TEXT2, false));
         box.addView(Ui.spacer(this, 6));
-        box.addView(Ui.text(this, "مرض مسجّل في " + d.srcLabel() + " · " + d.n + " عرض موثّق. ده مرجع تعليمي مش تشخيص، ولو عندك أعراض كشف عند دكتور.", 12, Ui.TEXT2, false));
+        box.addView(Ui.text(this, (d.common() ? "حالة مسجّلة في " : "مرض مسجّل في ") + d.srcLabel() + " · " + d.n + " عرض موثّق. ده مرجع تعليمي مش تشخيص، ولو عندك أعراض كشف عند دكتور.", 12, Ui.TEXT2, false));
         box.addView(Ui.spacer(this, 8));
         final String url = d.url();
-        TextView srcBtn = Ui.button(this, "افتح المصدر الرسمي (" + d.srcLabel() + ")", Ui.PRIMARY, 0xFFFFFFFF);
+        TextView srcBtn = Ui.button(this, d.common() ? "افتح الحالة على ويكيداتا (CC0)" : "افتح المصدر الرسمي (" + d.srcLabel() + ")", Ui.PRIMARY, 0xFFFFFFFF);
         srcBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.open(MainActivity.this, url); } });
         box.addView(srcBtn, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 4, 0, 4));
         final String ml = d.medlineUrl();
