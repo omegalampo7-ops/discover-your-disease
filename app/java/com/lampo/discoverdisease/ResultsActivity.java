@@ -2,6 +2,7 @@ package com.lampo.discoverdisease;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -29,6 +30,7 @@ public class ResultsActivity extends Activity {
     private TextView loading;
     private TextView emptyTxt;
     private TextView moreTxt;
+    private boolean savedToHistory = false;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -66,12 +68,12 @@ public class ResultsActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setBackgroundColor(Ui.PRIMARY);
+        head.setBackground(Ui.hero(this));
         head.setPadding(p, p, p, p);
         TextView back = Ui.text(this, "رجوع ›", 14, 0xFFCDE7E6, false);
         back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
         head.addView(back);
-        TextView title = Ui.text(this, "  أمراض مرتبطة بأعراضك", 19, 0xFFFFFFFF, true);
+        TextView title = Ui.text(this, "  أمراض مرتبطة بأعراضك", 21, 0xFFFFFFFF, true);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         root.addView(head);
 
@@ -90,8 +92,14 @@ public class ResultsActivity extends Activity {
         headBox.addView(framing, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
 
         LinearLayout sum = Ui.card(this);
-        sum.addView(Ui.text(this, "الأعراض اللي اخترتها (" + sel.length + ")", 13, Ui.TEXT2, false));
+        sum.addView(Ui.text(this, "الأعراض اللي اخترتها (" + Ui.arNum(sel.length) + ")", 13, Ui.TEXT2, false));
         sum.addView(Ui.text(this, names.toString(), 15, Ui.TEXT, true));
+        final String symptomsLine = names.toString();
+        TextView share = Ui.button(this, "شارك النتيجة", 0xFFCBDDE0, 0xFF1F4B4A);
+        share.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { shareResult(symptomsLine); }
+        });
+        sum.addView(share, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 10, 0, 0));
         headBox.addView(sum, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
 
         // emergency red flags
@@ -112,25 +120,20 @@ public class ResultsActivity extends Activity {
             boolean supportOnly = hasSuicide && !hasOther;
             LinearLayout card = Ui.card(this);
             card.setBackground(Ui.round(Ui.DANGER_LIGHT, Ui.DANGER, 14, this));
-            card.addView(Ui.text(this, supportOnly ? "علامات خطر — كلم حد أو اتصل بخط الدعم" : "علامات خطر — اتصل بالإسعاف حالاً", 16, Ui.DANGER, true));
-            if (supportOnly) {
-                card.addView(Ui.text(this, "خط دعم الصحة النفسية في مصر: 08008880700", 15, Ui.DANGER, true));
-            } else {
-                card.addView(Ui.text(this, "رقم الإسعاف في مصر: 123", 15, Ui.DANGER, true));
-                if (hasSuicide) card.addView(Ui.text(this, "وللضغط النفسي: خط الدعم 08008880700", 14, Ui.DANGER, true));
-            }
+            card.addView(Ui.text(this, supportOnly ? "علامات خطر — اتصل بخط الدعم ٠٨٠٠٨٨٨٠٧٠٠" : "علامات خطر — اتصل بالإسعاف ١٢٣", 17, Ui.DANGER, true));
+            if (hasSuicide && !supportOnly) card.addView(Ui.text(this, "وللضغط النفسي: خط الدعم ٠٨٠٠٨٨٨٠٧٠٠", 14, Ui.DANGER, true));
             StringBuilder sb = new StringBuilder();
             for (String s : redLines) sb.append(s).append("\n");
             card.addView(Ui.text(this, sb.toString().trim(), 14, Ui.TEXT, false));
             final String dialNum = supportOnly ? "08008880700" : "123";
-            TextView call = Ui.button(this, supportOnly ? "اتصل بخط الدعم 08008880700" : "اتصل بالإسعاف 123", Ui.DANGER, 0xFFFFFFFF);
+            TextView call = Ui.button(this, supportOnly ? "اتصل بخط الدعم ٠٨٠٠٨٨٨٠٧٠٠" : "اتصل بالإسعاف ١٢٣", Ui.DANGER, 0xFFFFFFFF);
             call.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.dial(ResultsActivity.this, dialNum); } });
             card.addView(call, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 10, 0, 0));
             headBox.addView(card, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
         }
 
         LinearLayout note = Ui.card(this);
-        note.addView(Ui.text(this, "مبني على " + store.meta.get("n_dis") + " مرض: " + store.meta.get("n_dis_hpo") + " مرض نادر/وراثي موثّق (Human Phenotype Ontology) و" + store.meta.get("n_dis_common") + " حالة شائعة (أعراضها من ويكيداتا، CC0). "
+        note.addView(Ui.text(this, "مبني على " + Ui.arNum(store.meta.get("n_dis")) + " مرض: " + Ui.arNum(store.meta.get("n_dis_hpo")) + " مرض نادر/وراثي موثّق (Human Phenotype Ontology) و" + Ui.arNum(store.meta.get("n_dis_common")) + " حالة شائعة (أعراضها من ويكيداتا، CC0). "
                 + "ده مش كل الأمراض: حالات شائعة زي ارتفاع ضغط الدم والسمنة غالباً من غير أعراض أصلاً، ولو العرض بسيط ومش في القائمة لازم تكشف عند دكتور.", 13, Ui.TEXT2, false));
         note.addView(Ui.text(this, "الفهرس ده بيوصف ارتباطات مسجّلة في المصادر العلمية بين أعراض وأمراض — مش احتمال إصابة شخص بعينه، ومش تقدير لحالتك.", 13, Ui.TEXT2, false));
         note.addView(Ui.text(this, "مرتبة أبجدياً بالاسم اللي شايفه: اللي ليه اسم عربي الأول بالترتيب الأبجدي العربي، وبعده اللي مالوش اسم عربي بالترتيب الإنجليزي. الترتيب مش معناه إن اللي فوق أقرب ليك. اختار من النتايج اللي تشوفه محتاج تسأل عنه دكتور.", 13, Ui.TEXT2, false));
@@ -176,13 +179,17 @@ public class ResultsActivity extends Activity {
                 top.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 card.addView(top);
 
-                TextView sub = Ui.text(ResultsActivity.this, r.matched + " من " + sel.length + " أعراض موجودة في المرض ده", 12, Ui.TEXT2, false);
-                sub.setPadding(0, Ui.dp(ResultsActivity.this, 4), 0, Ui.dp(ResultsActivity.this, 6));
-                card.addView(sub);
-
-
-                TextView kind = Ui.text(ResultsActivity.this, r.d.kindLabel(), 11, r.d.common() ? 0xFF0F6E5C : Ui.TEXT2, true);
-                card.addView(kind);
+                LinearLayout pills = new LinearLayout(ResultsActivity.this);
+                pills.setOrientation(LinearLayout.HORIZONTAL);
+                pills.setPadding(0, Ui.dp(ResultsActivity.this, 8), 0, Ui.dp(ResultsActivity.this, 6));
+                TextView kind = Ui.pill(ResultsActivity.this, r.d.kindLabel(), 11,
+                        r.d.common() ? Ui.ACCENT : Ui.CHIP_BG, r.d.common() ? 0xFFFFFFFF : Ui.TEXT2, true);
+                pills.addView(kind);
+                TextView sub = Ui.pill(ResultsActivity.this, Ui.arNum(r.matched) + " من " + Ui.arNum(sel.length) + " أعراض", 11, Ui.PRIMARY_LIGHT, Ui.PRIMARY, true);
+                LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                plp.setMargins(Ui.dp(ResultsActivity.this, 6), 0, 0, 0);
+                pills.addView(sub, plp);
+                card.addView(pills);
 
                 String src = r.d.srcLabel();
                 card.addView(Ui.text(ResultsActivity.this, "المصدر: " + src + " · " + r.d.src + ":" + r.d.ext, 11, Ui.TEXT2, false));
@@ -205,12 +212,16 @@ public class ResultsActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     public void run() {
                         results = res;
+                        if (!savedToHistory) {
+                            savedToHistory = true;
+                            saveToHistory(res);
+                        }
                         loading.setVisibility(View.GONE);
                         adapter.notifyDataSetChanged();
                         if (emptyTxt != null) emptyTxt.setVisibility(res.isEmpty() ? View.VISIBLE : View.GONE);
                         if (moreTxt != null) {
                             if (!res.isEmpty() && store.lastTotal > res.size()) {
-                                moreTxt.setText("بيّن أول " + res.size() + " من " + store.lastTotal + " مرض مرتبط بالأعراض دي — ضيّق الاختيار بأعراض أكتر.");
+                                moreTxt.setText("بيّن أول " + Ui.arNum(res.size()) + " من " + Ui.arNum(store.lastTotal) + " مرض مرتبط بالأعراض دي — ضيّق الاختيار بأعراض أكتر.");
                                 moreTxt.setVisibility(View.VISIBLE);
                             } else {
                                 moreTxt.setVisibility(View.GONE);
@@ -220,6 +231,43 @@ public class ResultsActivity extends Activity {
                 });
             }
         }).start();
+    }
+
+    private void saveToHistory(List<Store.Res> res) {
+        try {
+            StringBuilder sym = new StringBuilder();
+            for (int i = 0; i < sel.length; i++) {
+                if (i > 0) sym.append(" • ");
+                sym.append(store.nameAr(sel[i]));
+            }
+            StringBuilder top = new StringBuilder();
+            int n = Math.min(3, res.size());
+            for (int i = 0; i < n; i++) {
+                if (i > 0) top.append(" • ");
+                top.append(res.get(i).d.label());
+            }
+            History.add(this, sel, sym.toString(), top.length() == 0 ? "" : "أول أمراض مرتبطة: " + top, store.lastTotal);
+        } catch (Throwable t) { }
+    }
+
+    private void shareResult(String symptomsLine) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("اختبار أعراض من تطبيق «اكتشف مرضك»\n");
+        sb.append("الأعراض اللي اخترتها: ").append(symptomsLine).append("\n");
+        if (!results.isEmpty()) {
+            sb.append("أول أمراض مرتبطة بيها:\n");
+            int n = Math.min(5, results.size());
+            for (int i = 0; i < n; i++) sb.append("• ").append(results.get(i).d.label()).append("\n");
+        }
+        sb.append("\nمطابقة أو عدم مطابقة مش معناها إثبات أو نفي لأي مرض. ده مرجع تعليمي مش تشخيص.");
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TEXT, sb.toString());
+        try {
+            startActivity(Intent.createChooser(i, "شارك النتيجة"));
+        } catch (Exception e) {
+            android.widget.Toast.makeText(this, "مفيش تطبيق يقدر يشارك", android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void showDetail(Store.Res r) {

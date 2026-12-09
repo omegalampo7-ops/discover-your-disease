@@ -82,6 +82,7 @@ public class Store {
     public Map<String, String> meta = new HashMap<String, String>();
     public int nTerms, nDis;
     private String[] termEn, termAr, termSyn, termEnN, termArN, termSynN;
+    private volatile boolean normReady = false;
     private int[] termCat, termNdis, termParent;
     private boolean[] termSel;
     private int[] annDis, annFreq, termStart;   // annotations, CSR by term id
@@ -130,9 +131,6 @@ public class Store {
             termEn[id] = t.getString(1);
             termAr[id] = t.getString(2);
             termSyn[id] = t.getString(3);
-            termEnN[id] = norm(termEn[id]);
-            termArN[id] = norm(termAr[id]);
-            termSynN[id] = norm(termSyn[id]);
             termCat[id] = t.getInt(4);
             termParent[id] = t.getInt(5);
             termNdis[id] = t.getInt(6);
@@ -223,8 +221,23 @@ public class Store {
 
     private static String norm(String s) { return Core.norm(s); }
 
+    /**
+     * تطبيع نصوص البحث بيتم مرة واحدة، ومش في أول فتحة للتطبيق: أول فتحة بتعرض
+     * القائمة على طول، والتطبيع بيتعمل في الخلفية قبل ما حد يكتب في البحث.
+     */
+    public synchronized void ensureNorm() {
+        if (normReady) return;
+        for (int id = 1; id <= nTerms; id++) {
+            termEnN[id] = norm(termEn[id]);
+            termArN[id] = norm(termAr[id]);
+            termSynN[id] = norm(termSyn[id]);
+        }
+        normReady = true;
+    }
+
     /** Arabic + Egyptian synonym + English substring search over the selectable symptoms. */
     public List<Term> search(String q, int cat, int limit) {
+        ensureNorm();
         List<Term> out = new ArrayList<Term>();
         String nq = norm(q);
         for (int id = 1; id <= nTerms; id++) {

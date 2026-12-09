@@ -242,6 +242,9 @@ for _tid, _en, _ar in c.execute("select id,en,ar from terms where ar<>''").fetch
         _lbl = 'إيجابية الأجسام المضادة لـ' + _name
     c.execute('update terms set ar=? where id=?', (_lbl, _tid))
 
+ALPHA_FIX={'17α-hydroxylase':'17-ألفا-هيدروكسيلاز'}
+for _tid,_en,_ar in c.execute("select id,en,ar from dis where ar like '%α%'").fetchall():
+    c.execute('update dis set ar=? where id=?', (_ar.replace('17α-hydroxylase','17-ألفا-هيدروكسيلاز').replace('α','ألفا'), _tid))
 import collections as _col
 STOPWORDS_TRAILING={'من','في','أو','على','مع','إلى','عن','و','ال','ثم','بين','خلال','بعد','قبل'}
 def _trim_trailing_dup(txt):

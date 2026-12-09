@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
                 try {
                     store.load();
                     runOnUiThread(new Runnable() { public void run() { loading.setVisibility(View.GONE); refresh(); maybeDisclaimer(); } });
+                    new Thread(new Runnable() { public void run() { try { store.ensureNorm(); } catch (Throwable t) { } } }).start();
                 } catch (final Exception e) {
                     runOnUiThread(new Runnable() {
                         public void run() {
@@ -78,48 +79,83 @@ public class MainActivity extends Activity {
         // header
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.VERTICAL);
-        head.setBackgroundColor(Ui.PRIMARY);
-        int p = Ui.dp(this, 14);
-        head.setPadding(p, p, p, p);
+        head.setBackground(Ui.hero(this));
+        int p = Ui.dp(this, 16);
+        head.setPadding(p, p, p, Ui.dp(this, 40));
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = Ui.text(this, "دليل الأعراض", 22, 0xFFFFFFFF, true);
+        TextView title = Ui.text(this, "اكتشف مرضك", 23, 0xFFFFFFFF, true);
         topRow.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView about = Ui.text(this, "عن التطبيق", 13, 0xFFCDE7E6, false);
-        about.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
+        TextView mine = Ui.text(this, "سجلي", 11, 0xFFFFFFFF, true);
+        mine.setBackground(Ui.round(0x33FFFFFF, 0x88FFFFFF, 18, this));
+        mine.setPadding(Ui.dp(this, 11), Ui.dp(this, 5), Ui.dp(this, 11), Ui.dp(this, 5));
+        mine.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { startActivity(new Intent(MainActivity.this, HistoryActivity.class)); }
+        });
+        topRow.addView(mine);
+        TextView about = Ui.text(this, "عن التطبيق", 11, 0xFFFFFFFF, true);
+        about.setBackground(Ui.round(0x33FFFFFF, 0x88FFFFFF, 18, this));
+        about.setPadding(Ui.dp(this, 11), Ui.dp(this, 5), Ui.dp(this, 11), Ui.dp(this, 5));
         about.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { startActivity(new Intent(MainActivity.this, AboutActivity.class)); }
         });
         topRow.addView(about);
         head.addView(topRow);
-        TextView sub = Ui.text(this, "معلومات موثقة من مصادر طبية رسمية — مش تشخيص", 13, 0xFFCDE7E6, false);
+        TextView sub = Ui.text(this, "مرجع تعليمي أوفلاين — مش تشخيص", 12, 0xFFCFE9E6, false);
         sub.setPadding(0, Ui.dp(this, 4), 0, 0);
         head.addView(sub);
         root.addView(head);
 
         // emergency strip
-        TextView danger = Ui.text(this, "علامات خطر؟ ألم صدر، ضيق نفس شديد، علامات جلطة — اتصل بالإسعاف 123", 13, 0xFFFFFFFF, true);
-        danger.setBackgroundColor(Ui.DANGER);
-        danger.setGravity(Gravity.CENTER);
-        danger.setPadding(p, Ui.dp(this, 10), p, Ui.dp(this, 10));
-        danger.setOnClickListener(new View.OnClickListener() {
+        LinearLayout dangerCard = new LinearLayout(this);
+        dangerCard.setOrientation(LinearLayout.HORIZONTAL);
+        dangerCard.setGravity(Gravity.CENTER_VERTICAL);
+        dangerCard.setBackground(Ui.round(Ui.DANGER_LIGHT, 0xFFF6C9C9, 16, this));
+        Ui.lift(dangerCard, 3);
+        int dcx = Ui.dp(this, 12), dcy = Ui.dp(this, 10);
+        dangerCard.setPadding(dcx, dcy, dcx, dcy);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.setMargins(p, Ui.dp(this, 10), p, 0);
+        TextView badge = Ui.text(this, "!", 18, 0xFFFFFFFF, true);
+        badge.setGravity(Gravity.CENTER);
+        badge.setBackground(Ui.round(Ui.DANGER, Ui.DANGER, 17, this));
+        dangerCard.addView(badge, new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34)));
+        LinearLayout dangerTexts = new LinearLayout(this);
+        dangerTexts.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams dtlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        dtlp.setMargins(Ui.dp(this, 10), 0, 0, 0);
+        dangerTexts.addView(Ui.text(this, "علامات خطر؟ اتصل بالإسعاف", 13, Ui.DANGER, true));
+        dangerTexts.addView(Ui.text(this, "ألم صدر · ضيق نفس شديد · علامات جلطة — 123", 11, 0xFF8A3A36, false));
+        dangerCard.addView(dangerTexts, dtlp);
+        dangerCard.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { Ui.dial(MainActivity.this, "123"); }
         });
-        root.addView(danger);
+        root.addView(dangerCard, dlp);
 
         // search
+        LinearLayout searchWrap = new LinearLayout(this);
+        searchWrap.setOrientation(LinearLayout.HORIZONTAL);
+        searchWrap.setGravity(Gravity.CENTER_VERTICAL);
+        searchWrap.setBackground(Ui.round(Ui.CARD, Ui.LINE, 16, this));
+        Ui.lift(searchWrap, 4);
+        int swx = Ui.dp(this, 12), swy = Ui.dp(this, 6);
+        searchWrap.setPadding(swx, swy, swx, swy);
+        searchWrap.addView(new Ui.Magnifier(this, Ui.TEXT2), new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
         EditText search = new EditText(this);
         search.setHint("دوّر بعرض أو باسم مرض: سخونية، كحة، إنفلونزا…");
-        search.setTextSize(15);
+        search.setTextSize(14);
         search.setSingleLine(true);
+        search.setTypeface(Ui.typeface(this, false));
         search.setTextColor(Ui.TEXT);
         search.setHintTextColor(Ui.TEXT2);
-        search.setBackground(Ui.round(Ui.CARD, Ui.LINE, 12, this));
-        search.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        search.setBackgroundColor(0x00000000);
+        search.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        LinearLayout.LayoutParams etlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        searchWrap.addView(search, etlp);
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sp.setMargins(p, Ui.dp(this, 10), p, Ui.dp(this, 6));
-        root.addView(search, sp);
+        sp.setMargins(p, Ui.dp(this, 12), p, Ui.dp(this, 6));
+        root.addView(searchWrap, sp);
 
         diseaseBox = new LinearLayout(this);
         diseaseBox.setOrientation(LinearLayout.VERTICAL);
@@ -304,8 +340,8 @@ public class MainActivity extends Activity {
             if (!query.isEmpty() && shown.isEmpty()) {
                 listNote.setText("مفيش تطابق في القاعدة. ده مش معناه إن مفيش مرض — جرّب كلمة تانية أو راجع دكتور.");
             } else {
-                listNote.setText(query.isEmpty() ? ("كل الأعراض: " + shown.size() + " عرض — استخدم البحث للوصول السريع")
-                        : ("نتايج البحث: " + shown.size() + " عرض"));
+                listNote.setText(query.isEmpty() ? ("كل الأعراض: " + Ui.arNum(shown.size()) + " عرض — استخدم البحث للوصول السريع")
+                        : ("نتايج البحث: " + Ui.arNum(shown.size()) + " عرض"));
             }
         }
         if (adapter != null) adapter.notifyDataSetChanged();
@@ -386,14 +422,15 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(Ui.round(Ui.CARD, Ui.LINE, 12, this));
+        row.setBackground(Ui.round(Ui.CARD, Ui.LINE, 18, this));
         int q = Ui.dp(this, 12);
         row.setPadding(q, q, q, q);
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rp.setMargins(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4));
+        rp.setMargins(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 0));
         row.setLayoutParams(rp);
+        Ui.lift(row, 4);
 
-        r.box = Ui.text(this, "", 15, 0xFFFFFFFF, true);
+        r.box = Ui.glyph(this, "", 15, 0xFFFFFFFF);
         r.box.setGravity(Gravity.CENTER);
         row.addView(r.box, new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
 
@@ -401,13 +438,17 @@ public class MainActivity extends Activity {
         texts.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tp.setMargins(Ui.dp(this, 10), 0, Ui.dp(this, 8), 0);
-        r.title = Ui.text(this, "", 16, Ui.TEXT, true);
+        r.title = Ui.text(this, "", 15, Ui.TEXT, true);
         r.sub = Ui.text(this, "", 11, Ui.TEXT2, false);
         texts.addView(r.title);
         texts.addView(r.sub);
         row.addView(texts, tp);
 
-        r.cnt = Ui.text(this, "", 11, Ui.TEXT2, false);
+        r.cnt = Ui.text(this, "", 10, Ui.TEXT2, false);
+        r.cnt.setGravity(Gravity.CENTER);
+        r.cnt.setBackground(Ui.round(Ui.CHIP_BG, Ui.CHIP_BG, 10, this));
+        int cbx = Ui.dp(this, 8), cby = Ui.dp(this, 3);
+        r.cnt.setPadding(cbx, cby, cbx, cby);
         row.addView(r.cnt);
         r.root = row;
         return r;
@@ -416,7 +457,7 @@ public class MainActivity extends Activity {
     private void bindRow(Row r, Store.Term t) {
         boolean sel = picked.containsKey(t.id);
         r.box.setText(sel ? "✓" : "");
-        r.box.setBackground(Ui.round(sel ? Ui.PRIMARY : 0xFFFFFFFF, sel ? Ui.PRIMARY : Ui.LINE, 8, MainActivity.this));
+        r.box.setBackground(Ui.round(sel ? Ui.PRIMARY : 0xFFFFFFFF, sel ? Ui.PRIMARY : Ui.LINE, 14, MainActivity.this));
         r.title.setText(t.label());
         if (t.ar == null || t.ar.isEmpty()) {
             r.sub.setText("الاسم العربي غير متوفر");
@@ -427,7 +468,7 @@ public class MainActivity extends Activity {
         } else {
             r.sub.setVisibility(View.GONE);
         }
-        r.cnt.setText(t.ndis + "");
+        r.cnt.setText(Ui.arNum(t.ndis) + " مرض");
         r.root.setContentDescription(t.label() + (sel ? " — مختار" : ""));
     }
 
@@ -435,7 +476,7 @@ public class MainActivity extends Activity {
         if (pickedBar != null) {
             pickedBar.removeAllViews();
             pickedHeader.setText(picked.isEmpty() ? "لسه مختارتش حاجة — علّم على الأعراض اللي عندك"
-                    : "المختار (" + picked.size() + ") — دوس على ✕ تشيل العرض");
+                    : "المختار (" + Ui.arNum(picked.size()) + ") — دوس على ✕ تشيل العرض");
             for (final Store.Term t : picked.values()) {
                 LinearLayout chip = new LinearLayout(MainActivity.this);
                 chip.setOrientation(LinearLayout.HORIZONTAL);
@@ -445,7 +486,7 @@ public class MainActivity extends Activity {
                 chip.setPadding(cx, cy, cx, cy);
                 TextView name = Ui.text(MainActivity.this, t.label(), 13, 0xFFFFFFFF, true);
                 chip.addView(name);
-                TextView x = Ui.text(MainActivity.this, " ✕", 13, 0xFFFFFFFF, true);
+                TextView x = Ui.glyph(MainActivity.this, "✕", 12, 0xFFFFFFFF);
                 x.setPadding(Ui.dp(MainActivity.this, 6), 0, 0, 0);
                 chip.addView(x);
                 chip.setContentDescription(t.label() + " — امسح");
@@ -475,8 +516,8 @@ public class MainActivity extends Activity {
             }
         }
         int n = picked.size();
-        countText.setText(n < 2 ? "اختار عرضين على الأقل (مختار " + n + ")" : "مختار " + n + " عرض — جاهز");
-        goButton.setBackground(Ui.round(n >= 2 ? Ui.PRIMARY : 0xFFCBDDE0, 0, 12, this));
+        countText.setText(n < 2 ? "اختار عرضين على الأقل (مختار " + Ui.arNum(n) + ")" : "مختار " + Ui.arNum(n) + " عرض — جاهز");
+        goButton.setBackground(Ui.round(n >= 2 ? Ui.PRIMARY : 0xFFCBDDE0, 0, 24, this));
         goButton.setTextColor(n >= 2 ? 0xFFFFFFFF : 0xFF7C8F93);
     }
 

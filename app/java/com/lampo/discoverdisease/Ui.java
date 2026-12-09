@@ -16,15 +16,63 @@ import android.widget.Toast;
 /** Small view helpers: colours, rounded cards, Arabic-first text. */
 public class Ui {
 
-    public static final int BG = 0xFFF4F7F8;
+    public static final int BG = 0xFFF4F6F8;
     public static final int CARD = 0xFFFFFFFF;
-    public static final int PRIMARY = 0xFF0E6E6C;
-    public static final int PRIMARY_LIGHT = 0xFFE0F0EF;
-    public static final int DANGER = 0xFFB3261E;
-    public static final int DANGER_LIGHT = 0xFFFFE8E6;
-    public static final int TEXT = 0xFF14232A;
-    public static final int TEXT2 = 0xFF5B6D74;
-    public static final int LINE = 0xFFDCE5E7;
+    public static final int PRIMARY = 0xFF0F766E;
+    public static final int PRIMARY_DARK = 0xFF0B5A55;
+    public static final int PRIMARY_LIGHT = 0xFFE6F2F1;
+    public static final int ACCENT = 0xFFB45309;
+    public static final int ACCENT_LIGHT = 0xFFFEF3E2;
+    public static final int DANGER = 0xFFDC2626;
+    public static final int DANGER_LIGHT = 0xFFFEF2F2;
+    public static final int TEXT = 0xFF0F1B23;
+    public static final int TEXT2 = 0xFF5C6E77;
+    public static final int LINE = 0xFFE6EBEF;
+    public static final int CHIP_BG = 0xFFF1F5F8;
+
+    private static android.graphics.Typeface F_REG, F_BOLD;
+
+    /** خط Cairo المضمّن: الخط الافتراضي للعربية في أندرويد شكله ضعيف. */
+    public static android.graphics.Typeface typeface(Context c, boolean bold) {
+        try {
+            if (bold) {
+                if (F_BOLD == null) F_BOLD = android.graphics.Typeface.createFromAsset(c.getAssets(), "fonts/Cairo-Bold.ttf");
+                return F_BOLD;
+            }
+            if (F_REG == null) F_REG = android.graphics.Typeface.createFromAsset(c.getAssets(), "fonts/Cairo-Regular.ttf");
+            return F_REG;
+        } catch (Throwable t) {
+            return android.graphics.Typeface.DEFAULT;
+        }
+    }
+
+    /** ظل خفيف للكروت (API 21+). */
+    public static void lift(View v, float dp) {
+        try { v.setElevation(dp(v.getContext(), dp)); } catch (Throwable t) { }
+    }
+
+    /** خلفية الهيدر: تدرج لأسفل مع زوايا سفلية مستديرة. */
+    public static GradientDrawable hero(Context c) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{PRIMARY, PRIMARY_DARK});
+        g.setCornerRadii(new float[]{0, 0, 0, 0, dp(c, 24), dp(c, 24), dp(c, 24), dp(c, 24)});
+        return g;
+    }
+
+    /** حبة (pill) بلون خلفية ونص. */
+    public static TextView pill(Context c, String label, float sp, int fill, int textColor, boolean bold) {
+        TextView t = new TextView(c);
+        t.setText(label);
+        t.setTextSize(sp);
+        t.setTextColor(textColor);
+        t.setTypeface(typeface(c, bold));
+        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t.setBackground(round(fill, 0, 20, c));
+        int px = dp(c, 12), py = dp(c, 7);
+        t.setPadding(px, py, px, py);
+        t.setGravity(Gravity.CENTER);
+        return t;
+    }
 
     public static int dp(Context c, float v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics());
@@ -43,7 +91,7 @@ public class Ui {
         t.setText(s);
         t.setTextSize(sp);
         t.setTextColor(color);
-        if (bold) t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
+        t.setTypeface(typeface(c, bold));
         t.setTextDirection(View.TEXT_DIRECTION_RTL);
         t.setLineSpacing(dp(c, 3), 1f);
         return t;
@@ -52,7 +100,8 @@ public class Ui {
     public static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(round(CARD, LINE, 14, c));
+        l.setBackground(round(CARD, LINE, 20, c));
+        lift(l, 4);
         int p = dp(c, 14);
         l.setPadding(p, p, p, p);
         return l;
@@ -93,7 +142,7 @@ public class Ui {
         b.setTextSize(16);
         b.setTextColor(textColor);
         b.setGravity(Gravity.CENTER);
-        b.setTypeface(b.getTypeface(), android.graphics.Typeface.BOLD);
+        b.setTypeface(typeface(c, true));
         b.setBackground(round(fill, 0, 12, c));
         int p = dp(c, 12);
         b.setPadding(p, p, p, p);
@@ -127,5 +176,48 @@ public class Ui {
 
     public static void rtl(View v) {
         v.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+    }
+
+    /** أرقام عربية-هندية: 3 -> ٣ */
+    public static String arNum(String s) {
+        if (s == null) return "";
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch >= '0' && ch <= '9') b.append((char) ('\u0660' + (ch - '0')));
+            else b.append(ch);
+        }
+        return b.toString();
+    }
+
+    public static String arNum(int n) { return arNum(Integer.toString(n)); }
+
+    /** رموز (✓ ✕) مش موجودة في خط Cairo: بنرسمها بخط النظام. */
+    public static TextView glyph(Context c, String s, float sp, int color) {
+        TextView t = new TextView(c);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setGravity(Gravity.CENTER);
+        return t;
+    }
+
+    /** أيقونة بحث صغيرة مرسومة، عشان مفيش رمز ماغنيفاير في الخط. */
+    public static class Magnifier extends View {
+        private final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        public Magnifier(Context c, int color) {
+            super(c);
+            pt.setColor(color);
+            pt.setStyle(android.graphics.Paint.Style.STROKE);
+            pt.setStrokeWidth(dp(c, 2));
+            pt.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+        }
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            float r = Math.min(getWidth(), getHeight()) * 0.30f;
+            float cx = getWidth() * 0.44f, cy = getHeight() * 0.42f;
+            cv.drawCircle(cx, cy, r, pt);
+            cv.drawLine(cx + r * 0.72f, cy + r * 0.72f, getWidth() * 0.86f, getHeight() * 0.86f, pt);
+        }
     }
 }
