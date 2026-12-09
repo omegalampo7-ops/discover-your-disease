@@ -109,19 +109,9 @@ public class Store {
         int[] noff = b.ints(Bin.S_NAME_OFF, nT);
         int[] eoff = b.ints(Bin.S_EN_OFF, nT);
         int[] xoff = b.ints(Bin.S_NORM_OFF, nT);
-        int[] ord = b.ints(Bin.S_ORDER, b.nRows);
         int nSel = 0;
         for (int i = 1; i < nT; i++) if ((flg[i] & 1) != 0) nSel++;
         int[] tord = b.ints(Bin.S_TORDER, nSel);
-        int[] ts = b.ints(Bin.S_TSTART, nT + 1);
-        int[] ds = b.ints(Bin.S_DSTART, nD + 1);
-        int[] dno = b.ints(Bin.S_DNAME_OFF, nD);
-        int[] dao = b.ints(Bin.S_DAR_OFF, nD);
-        int[] deo = b.ints(Bin.S_DEXT_OFF, nD);
-        int[] dso = b.ints(Bin.S_DSRC_OFF, nD);
-        int[] dno2 = b.ints(Bin.S_DNORM_OFF, nD);
-        int[] dn = b.ints(Bin.S_DN, nD);
-        byte[] dk = b.bytes(Bin.S_DKIND, 0, nD);
 
         if (p != null) p.step(58, "بجهز التصنيفات…");
         bin = b;
@@ -129,8 +119,7 @@ public class Store {
         nDis = nD - 1;
         parent = par; cat = ctl; ndis = ndl; flags = flg;
         nameOff = noff; enOff = eoff; normOff = xoff;
-        order = ord; termOrder = tord; tStart = ts; dStart = ds;
-        dNameOff = dno; dArOff = dao; dExtOff = deo; dSrcOff = dso; dNormOff = dno2; dN = dn; dKind = dk;
+        termOrder = tord;
 
         // cats
         int nCats = b.nCats;
@@ -184,6 +173,29 @@ public class Store {
         }
         ready = true;
         if (p != null) p.step(82, "بجهز البحث…");
+    }
+
+    /** جداول الأمراض بتتقري أول مرة بس، وقت ما نحتاجها — مش على مسار أول فتحة. */
+    private synchronized void ensureDisArrays() {
+        if (order != null || bin == null) return;
+        try {
+            int nD = nDis + 1;
+            order = bin.ints(Bin.S_ORDER, bin.nRows);
+            dStart = bin.ints(Bin.S_DSTART, nD + 1);
+            dNameOff = bin.ints(Bin.S_DNAME_OFF, nD);
+            dArOff = bin.ints(Bin.S_DAR_OFF, nD);
+            dExtOff = bin.ints(Bin.S_DEXT_OFF, nD);
+            dSrcOff = bin.ints(Bin.S_DSRC_OFF, nD);
+            dNormOff = bin.ints(Bin.S_DNORM_OFF, nD);
+            dN = bin.ints(Bin.S_DN, nD);
+            dKind = bin.bytes(Bin.S_DKIND, 0, nD);
+        } catch (Throwable t) { }
+    }
+
+    /** جدول إسناد الأعراض بالأمراض — بيتقري أول مرة وقت الترتيب بس. */
+    private synchronized void ensureRankArrays() {
+        if (tStart != null || bin == null) return;
+        try { tStart = bin.ints(Bin.S_TSTART, nTerms + 2); } catch (Throwable t) { }
     }
 
     /** تحميل نصوص الأعراض مرة واحدة في الخلفية (بعد ما الشاشة تظهر). */
@@ -281,8 +293,8 @@ public class Store {
 
     /** كل الأعراض المطابقة، بترتيب العرض: الأكثر شيوعاً في المصدر الأول، واللي اسمه يبدأ بالبحث قبل اللي جواه. */
     private List<Integer> hits(String q, int cat0) {
-        ensureNorm();
         String nq = Core.norm(q == null ? "" : q);
+        if (nq.length() > 0) ensureNorm();
         List<Integer> out = new ArrayList<Integer>();
         if (termOrder == null) return out;
         for (int i = 0; i < termOrder.length; i++) {
@@ -346,6 +358,8 @@ public class Store {
         List<Res> out = new ArrayList<Res>();
         lastTotal = 0;
         if (sel == null || sel.length == 0) return out;
+        ensureRankArrays();
+        ensureDisArrays();
         double[] w = new double[sel.length];
         double wsum = 0;
         for (int i = 0; i < sel.length; i++) {
@@ -426,6 +440,7 @@ public class Store {
 
     public Disease disease(int id) {
         if (id < 1 || id > nDis) return null;
+        ensureDisArrays();
         ensureDiseaseText();
         Disease d = new Disease();
         d.id = id;
@@ -445,6 +460,7 @@ public class Store {
     public List<String[]> symptomsNamed(int did, int limit) {
         List<String[]> out = new ArrayList<String[]>();
         if (did < 1 || did > nDis) return out;
+        ensureDisArrays();
         int start = dStart[did];
         int count = dStart[did + 1] - start;
         if (count <= 0) return out;
@@ -482,6 +498,7 @@ public class Store {
 
     public synchronized List<Disease> allDiseases() {
         if (allDis != null) return allDis;
+        ensureDisArrays();
         ensureDiseaseText();
         List<Disease> out = new ArrayList<Disease>(order.length);
         for (int i = 0; i < order.length; i++) {

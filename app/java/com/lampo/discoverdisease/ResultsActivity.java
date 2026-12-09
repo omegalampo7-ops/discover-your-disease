@@ -132,11 +132,27 @@ public class ResultsActivity extends Activity {
             headBox.addView(card, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
         }
 
+        // المنهجية: سطر واحد ظاهر دايمًا + التفاصيل مطوية تحت «إزاي بنحسب النتيجة»
         LinearLayout note = Ui.card(this);
-        note.addView(Ui.text(this, "مبني على " + Ui.arNum(store.meta.get("n_dis")) + " مرض: " + Ui.arNum(store.meta.get("n_dis_hpo")) + " مرض نادر/وراثي موثّق (Human Phenotype Ontology) و" + Ui.arNum(store.meta.get("n_dis_common")) + " حالة شائعة (أعراضها من ويكيداتا، CC0). "
-                + "ده مش كل الأمراض: حالات شائعة زي ارتفاع ضغط الدم والسمنة غالباً من غير أعراض أصلاً، ولو العرض بسيط ومش في القائمة لازم تكشف عند دكتور.", 13, Ui.TEXT2, false));
-        note.addView(Ui.text(this, "الفهرس ده بيوصف ارتباطات مسجّلة في المصادر العلمية بين أعراض وأمراض — مش احتمال إصابة شخص بعينه، ومش تقدير لحالتك.", 13, Ui.TEXT2, false));
-        note.addView(Ui.text(this, "مرتبة أبجدياً بالاسم اللي شايفه: اللي ليه اسم عربي الأول بالترتيب الأبجدي العربي، وبعده اللي مالوش اسم عربي بالترتيب الإنجليزي. الترتيب مش معناه إن اللي فوق أقرب ليك. اختار من النتايج اللي تشوفه محتاج تسأل عنه دكتور.", 13, Ui.TEXT2, false));
+        final LinearLayout howBody = new LinearLayout(this);
+        howBody.setOrientation(LinearLayout.VERTICAL);
+        howBody.setVisibility(View.GONE);
+        howBody.addView(Ui.text(this, "مبني على " + Ui.arNum(store.meta.get("n_dis")) + " مرض: " + Ui.arNum(store.meta.get("n_dis_hpo")) + " مرض نادر/وراثي موثّق (Human Phenotype Ontology) و" + Ui.arNum(store.meta.get("n_dis_common")) + " حالة شائعة (أعراضها من ويكيداتا، CC0).", 13, Ui.TEXT2, false));
+        howBody.addView(Ui.text(this, "ده مش كل الأمراض: حالات شائعة زي ارتفاع ضغط الدم والسمنة غالباً من غير أعراض أصلاً، ولو العرض بسيط ومش في القائمة لازم تكشف عند دكتور.", 13, Ui.TEXT2, false));
+        howBody.addView(Ui.text(this, "الفهرس ده بيوصف ارتباطات مسجّلة في المصادر العلمية بين أعراض وأمراض — مش احتمال إصابة شخص بعينه، ومش تقدير لحالتك.", 13, Ui.TEXT2, false));
+        howBody.addView(Ui.text(this, "مرتبة أبجدياً بالاسم اللي شايفه: اللي ليه اسم عربي الأول بالترتيب الأبجدي العربي، وبعده اللي مالوش اسم عربي بالترتيب الإنجليزي. الترتيب مش معناه إن اللي فوق أقرب ليك.", 13, Ui.TEXT2, false));
+        final TextView howToggle = Ui.text(this, "إزاي بنحسب النتيجة ›", 14, Ui.PRIMARY, true);
+        howToggle.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                boolean show = howBody.getVisibility() != View.VISIBLE;
+                howBody.setVisibility(show ? View.VISIBLE : View.GONE);
+                howToggle.setText(show ? "إخفاء الشرح ‹" : "إزاي بنحسب النتيجة ›");
+            }
+        });
+        howToggle.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+        note.addView(howToggle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        note.addView(Ui.text(this, "مرجع تعليمي مش تشخيص — مش تقدير لحالتك.", 12, Ui.TEXT2, false));
+        note.addView(howBody);
         headBox.addView(note, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
         moreTxt = Ui.text(this, "", 12, Ui.TEXT2, false);
         moreTxt.setVisibility(View.GONE);

@@ -95,7 +95,7 @@ public class DiseaseActivity extends Activity {
         name.setPadding(0, Ui.dp(this, 8), 0, 0);
         head.addView(name);
         if (d.ar != null && !d.ar.isEmpty()) head.addView(Ui.text(this, d.en, 13, 0xFFCDE7E6, false));
-        head.addView(Ui.text(this, "مسجّل في المصدر بـ " + Ui.arNum(d.n) + " عرض موثّق", 12, 0xFFCFE9E6, false));
+        head.addView(Ui.text(this, "المصدر مسجّل فيه " + Ui.arNum(d.n) + " علامة ومصطلح مرتبط بالمرض", 12, 0xFFCFE9E6, false));
         root.addView(head);
 
         ScrollView sc = new ScrollView(this);
@@ -126,15 +126,15 @@ public class DiseaseActivity extends Activity {
             if (!skip.contains(a[0])) rows.add(a);
         }
         LinearLayout other = Ui.card(this);
-        other.addView(Ui.text(this, "أعراض تانية مسجلة للمرض ده في المصدر", 14, Ui.TEXT, true));
+        other.addView(Ui.text(this, "علامات ومصطلحات مرتبطة في المصدر", 14, Ui.TEXT, true));
         int cap = Math.min(14, rows.size());
         boolean anyFreq = false;
         for (int i = 0; i < cap; i++) if (rows.get(i)[1] >= 0) anyFreq = true;
         for (int i = 0; i < cap; i++) addSymptom(other, store.nameAr(rows.get(i)[0]), rows.get(i)[1], false, anyFreq);
         int rest = d.n - mt.length - cap;
-        if (rest > 0) other.addView(Ui.text(this, "و" + Ui.arNum(rest) + " عرض تاني مسجل في المصدر — افتح المصدر تحت تشوفهم كلهم.", 12, Ui.TEXT2, false));
+        if (rest > 0) other.addView(Ui.text(this, "و" + Ui.arNum(rest) + " علامة/مصطلح تاني مسجل في المصدر — افتح المصدر تحت تشوفهم كلهم.", 12, Ui.TEXT2, false));
         if (anyFreq) other.addView(Ui.text(this, "التكرار ده زي ما المصدر بيقوله، ومش معناه احتمال إصابتك.", 12, Ui.TEXT2, false));
-        else other.addView(Ui.text(this, "المصدر ده مش بيحدد نسبة تكرار الأعراض، فالأعراض مذكورة من غير نسبة.", 12, Ui.TEXT2, false));
+        else other.addView(Ui.text(this, "المصدر ده مش بيحدد نسبة تكرار العلامات، فمذكورة من غير نسبة.", 12, Ui.TEXT2, false));
         box.addView(other, cardLp());
 
         // ٣) المصدر واللينكات

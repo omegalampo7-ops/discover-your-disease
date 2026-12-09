@@ -48,25 +48,57 @@ public class MainActivity extends Activity {
     private static final String[] QUICK = {"سخونية", "كحة", "صداع", "وجع في البطن", "ترجيع", "إسهال",
             "دوخة", "تعب وإجهاد", "ضيق نفس", "وجع في المفاصل", "طفح جلدي", "رجفة"};
 
+    private static long T0 = System.nanoTime();
+
+    private static long ms(long t) { return (System.nanoTime() - t) / 1000000L; }
+
+    private static void log(String what) {
+        android.util.Log.i("DYD", what + "  (+" + ms(T0) + " ms since onCreate)");
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        Ui.rtl(getWindow().getDecorView());
+        T0 = System.nanoTime();
+        try {
+            android.os.StrictMode.setThreadPolicy(new android.os.StrictMode.ThreadPolicy.Builder()
+                    .detectDiskReads().detectDiskWrites().detectCustomSlowCalls()
+                    .penaltyLog().build());
+        } catch (Throwable t) { }
+        log("onCreate start");
         getWindow().setStatusBarColor(Ui.PRIMARY);
         store = Store.get(this);
         buildUi();
-        if (store.ready) { if (loading != null) loading.setVisibility(View.GONE); refresh(); return; }
+        log("buildUi done");
+        if (store.ready) { if (loading != null) loading.setVisibility(View.GONE); refresh(); log("first frame ready (index already loaded)"); return; }
         new Thread(new Runnable() {
             public void run() {
                 try {
+                    long t = System.nanoTime();
                     store.load(new Store.Progress() {
                         public void step(int pct, String label) { setLoadUi(pct, label); }
                     });
-                    setLoadUi(90, "بجهز البحث…");
-                    store.ensureNorm();
+                    log("store.load finished in " + ms(t) + " ms");
                     setLoadUi(100, "جاهز");
-                    runOnUiThread(new Runnable() { public void run() { loading.setVisibility(View.GONE); refresh(); maybeDisclaimer(); } });
+                    final long t2 = System.nanoTime();
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            long t3 = System.nanoTime();
+                            loading.setVisibility(View.GONE);
+                            refresh();
+                            log("overlay hidden + list bound in " + ms(t3) + " ms (queued " + ms(t2) + " ms)");
+                            maybeDisclaimer();
+                            log("disclaimer shown");
+                        }
+                    });
+                    long t4 = System.nanoTime();
                     store.ensureText();
+                    log("ensureText " + ms(t4) + " ms");
+                    t4 = System.nanoTime();
+                    store.ensureNorm();
+                    log("ensureNorm " + ms(t4) + " ms");
+                    t4 = System.nanoTime();
                     store.ensureHeavy();
+                    log("ensureHeavy " + ms(t4) + " ms");
                 } catch (final Exception e) {
                     runOnUiThread(new Runnable() {
                         public void run() {
@@ -411,6 +443,12 @@ public class MainActivity extends Activity {
     private boolean loadingPage = false;
 
     private void refresh() {
+        long t = System.nanoTime();
+        refresh0();
+        log("refresh(" + (query == null ? "" : query.length()) + " chars, cat " + cat + ") took " + ms(t) + " ms, rows " + shown.size() + "/" + shownTotal);
+    }
+
+    private void refresh0() {
         if (!store.ready) return;
         if (loading != null) loading.setVisibility(View.GONE);
         fillCats();
