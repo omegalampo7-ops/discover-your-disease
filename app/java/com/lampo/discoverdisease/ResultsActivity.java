@@ -27,6 +27,7 @@ public class ResultsActivity extends Activity {
     private BaseAdapter adapter;
     private TextView loading;
     private TextView emptyTxt;
+    private TextView moreTxt;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -123,6 +124,10 @@ public class ResultsActivity extends Activity {
         note.addView(Ui.text(this, "الفهرس ده بيوصف ارتباطات مسجّلة في المصادر العلمية بين أعراض وأمراض — مش احتمال إصابة شخص بعينه، ومش تقدير لحالتك.", 13, Ui.TEXT2, false));
         note.addView(Ui.text(this, "الأمراض مرتبة أبجدياً بالاسم، والترتيب مش معناه إن اللي فوق أقرب ليك. اختار من النتايج اللي تشوفه محتاج تسأل عنه دكتور.", 13, Ui.TEXT2, false));
         headBox.addView(note, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
+        moreTxt = Ui.text(this, "", 12, Ui.TEXT2, false);
+        moreTxt.setVisibility(View.GONE);
+        headBox.addView(moreTxt, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
+
         emptyTxt = Ui.text(this, "مفيش تطابق في القاعدة.\nده مش معناه إن مفيش مرض — راجع دكتور.", 15, Ui.TEXT, true);
         emptyTxt.setVisibility(View.GONE);
         headBox.addView(emptyTxt, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
@@ -189,6 +194,14 @@ public class ResultsActivity extends Activity {
                         loading.setVisibility(View.GONE);
                         adapter.notifyDataSetChanged();
                         if (emptyTxt != null) emptyTxt.setVisibility(res.isEmpty() ? View.VISIBLE : View.GONE);
+                        if (moreTxt != null) {
+                            if (!res.isEmpty() && store.lastTotal > res.size()) {
+                                moreTxt.setText("بيّن أول " + res.size() + " من " + store.lastTotal + " مرض مرتبط بالأعراض دي — ضيّق الاختيار بأعراض أكتر.");
+                                moreTxt.setVisibility(View.VISIBLE);
+                            } else {
+                                moreTxt.setVisibility(View.GONE);
+                            }
+                        }
                     }
                 });
             }

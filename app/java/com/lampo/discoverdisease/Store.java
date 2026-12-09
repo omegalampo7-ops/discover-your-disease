@@ -273,15 +273,46 @@ public class Store {
         }
         for (Res r : acc.values()) r.score = Core.score(r.score, wsum);
         out.addAll(acc.values());
-        java.util.Collections.sort(out, new java.util.Comparator<Res>() {
+        lastTotal = out.size();
+        // مفيش ترتيب ولا قطع بالدرجة: بنجيب كل الأمراض المطابقة ونرتبها بالاسم
+        Map<Integer, Disease> dm = diseasesFor(out);
+        List<Res> all = new ArrayList<Res>();
+        for (Res r : out) {
+            r.d = dm.get(r.did);
+            if (r.d != null) all.add(r);
+        }
+        java.util.Collections.sort(all, new java.util.Comparator<Res>() {
             public int compare(Res a, Res b) {
-                return Core.compare(a.score, a.matched, a.did, b.score, b.matched, b.did);
+                return a.d.label().compareToIgnoreCase(b.d.label());
             }
         });
-        int keep = Math.min(out.size(), 60);
-        List<Res> top = new ArrayList<Res>(out.subList(0, keep));
-        for (Res r : top) r.d = disease(r.did);
-        return top;
+        int keep = Math.min(all.size(), 300);
+        return new ArrayList<Res>(all.subList(0, keep));
+    }
+
+    /** Total matches before the display cap, so the screen can say how many were left out. */
+    public int lastTotal;
+
+    private Map<Integer, Disease> diseasesFor(List<Res> list) {
+        Map<Integer, Disease> m = new HashMap<Integer, Disease>();
+        for (int i = 0; i < list.size(); i += 400) {
+            int end = Math.min(i + 400, list.size());
+            StringBuilder sb = new StringBuilder("SELECT id, en, ar, src, ext, n FROM dis WHERE id IN (");
+            for (int j = i; j < end; j++) {
+                if (j > i) sb.append(",");
+                sb.append(list.get(j).did);
+            }
+            sb.append(")");
+            Cursor c = db.rawQuery(sb.toString(), null);
+            while (c.moveToNext()) {
+                Disease d = new Disease();
+                d.id = c.getInt(0); d.en = c.getString(1); d.ar = c.getString(2);
+                d.src = c.getString(3); d.ext = c.getString(4); d.n = c.getInt(5);
+                m.put(d.id, d);
+            }
+            c.close();
+        }
+        return m;
     }
 
     public Disease disease(int id) {
