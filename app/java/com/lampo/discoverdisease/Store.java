@@ -237,7 +237,7 @@ public class Store {
         java.util.Collections.sort(out, new java.util.Comparator<Term>() {
             public int compare(Term a, Term b) { return b.ndis - a.ndis; }
         });
-        if (out.size() > limit) return new ArrayList<Term>(out.subList(0, limit));
+        if (limit > 0 && out.size() > limit) return new ArrayList<Term>(out.subList(0, limit));
         return out;
     }
 

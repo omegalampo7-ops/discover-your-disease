@@ -37,7 +37,8 @@ public class MainActivity extends Activity {
     private String query = "";
     private LinearLayout diseaseBox;
     private BaseAdapter adapter;
-    private TextView countText, goButton, selectedText, listNote;
+    private TextView countText, goButton, pickedHeader, listNote;
+    private LinearLayout pickedBar;
     private ListView list;
     private View loading;
     private LinearLayout catBar, quickBar;
@@ -109,7 +110,7 @@ public class MainActivity extends Activity {
 
         // search
         EditText search = new EditText(this);
-        search.setHint("دوّر على العرض: سخونية، كحة، وجع في البطن…");
+        search.setHint("دوّر بعرض أو باسم مرض: سخونية، كحة، إنفلونزا…");
         search.setTextSize(15);
         search.setSingleLine(true);
         search.setTextColor(Ui.TEXT);
@@ -154,19 +155,17 @@ public class MainActivity extends Activity {
         qs.addView(quickBar);
         root.addView(qs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // selected summary
-        selectedText = Ui.text(this, "", 13, Ui.TEXT2, false);
-        selectedText.setPadding(p, Ui.dp(this, 6), p, Ui.dp(this, 4));
-        selectedText.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                if (picked.isEmpty()) return;
-                picked.clear();
-                updatePicked();
-                adapter.notifyDataSetChanged();
-                android.widget.Toast.makeText(MainActivity.this, "اتمسح الكل", android.widget.Toast.LENGTH_SHORT).show();
-            }
-        });
-        root.addView(selectedText);
+        // selected symptoms: chips on top, each removable with one tap
+        pickedHeader = Ui.text(this, "", 12, Ui.TEXT2, true);
+        pickedHeader.setPadding(p, Ui.dp(this, 8), p, Ui.dp(this, 2));
+        root.addView(pickedHeader);
+        HorizontalScrollView phs = new HorizontalScrollView(this);
+        phs.setHorizontalScrollBarEnabled(false);
+        pickedBar = new LinearLayout(this);
+        pickedBar.setOrientation(LinearLayout.HORIZONTAL);
+        pickedBar.setPadding(p, 0, p, Ui.dp(this, 4));
+        phs.addView(pickedBar);
+        root.addView(phs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         listNote = Ui.text(this, "", 12, Ui.TEXT2, false);
         listNote.setPadding(p, 0, p, Ui.dp(this, 2));
@@ -193,7 +192,7 @@ public class MainActivity extends Activity {
         countText = Ui.text(this, "اختار عرضين على الأقل", 12, Ui.TEXT2, false);
         countText.setGravity(Gravity.CENTER);
         bar.addView(countText);
-        goButton = Ui.button(this, "شوف الأمراض اللي فيها نفس أعراضك", 0xFFCBDDE0, 0xFF7C8F93);
+        goButton = Ui.button(this, "شوف النتيجة", 0xFFCBDDE0, 0xFF7C8F93);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bp.setMargins(0, Ui.dp(this, 6), 0, 0);
         bar.addView(goButton, bp);
@@ -209,35 +208,16 @@ public class MainActivity extends Activity {
             public Object getItem(int i) { return shown.get(i); }
             public long getItemId(int i) { return shown.get(i).id; }
             public View getView(int i, View cv, ViewGroup parent) {
-                Store.Term t = shown.get(i);
-                LinearLayout row = new LinearLayout(MainActivity.this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setBackground(Ui.round(Ui.CARD, Ui.LINE, 12, MainActivity.this));
-                int q = Ui.dp(MainActivity.this, 12);
-                row.setPadding(q, q, q, q);
-                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rp.setMargins(Ui.dp(MainActivity.this, 12), Ui.dp(MainActivity.this, 4), Ui.dp(MainActivity.this, 12), Ui.dp(MainActivity.this, 4));
-                row.setLayoutParams(rp);
-                row.setContentDescription(t.label() + (picked.containsKey(t.id) ? " — مختار" : ""));
-
-                TextView box = Ui.text(MainActivity.this, picked.containsKey(t.id) ? "✓" : "", 15, 0xFFFFFFFF, true);
-                box.setGravity(Gravity.CENTER);
-                box.setBackground(Ui.round(picked.containsKey(t.id) ? Ui.PRIMARY : 0xFFFFFFFF, picked.containsKey(t.id) ? Ui.PRIMARY : Ui.LINE, 8, MainActivity.this));
-                row.addView(box, new LinearLayout.LayoutParams(Ui.dp(MainActivity.this, 28), Ui.dp(MainActivity.this, 28)));
-
-                LinearLayout texts = new LinearLayout(MainActivity.this);
-                texts.setOrientation(LinearLayout.VERTICAL);
-                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                tp.setMargins(Ui.dp(MainActivity.this, 10), 0, Ui.dp(MainActivity.this, 8), 0);
-                texts.addView(Ui.text(MainActivity.this, t.label(), 16, Ui.TEXT, true));
-                if (t.ar != null && !t.ar.isEmpty() && t.en != null && !t.en.equals(t.ar))
-                    texts.addView(Ui.text(MainActivity.this, t.en, 11, Ui.TEXT2, false));
-                row.addView(texts, tp);
-
-                TextView cnt = Ui.text(MainActivity.this, t.ndis + "", 11, Ui.TEXT2, false);
-                row.addView(cnt);
-                return row;
+                Row r;
+                if (cv != null && cv.getTag() instanceof Row) {
+                    r = (Row) cv.getTag();
+                } else {
+                    r = buildRow();
+                    cv = r.root;
+                    cv.setTag(r);
+                }
+                bindRow(r, shown.get(i));
+                return cv;
             }
         };
         list.setAdapter(adapter);
@@ -318,13 +298,13 @@ public class MainActivity extends Activity {
         if (store.meta.isEmpty()) return;
         fillCats();
         fillQuick();
-        shown = store.search(query, cat, 200);
+        shown = store.search(query, cat, 0);
         if (listNote != null) {
             int total = store.countWhere(cat);
             if (!query.isEmpty() && shown.isEmpty()) {
                 listNote.setText("مفيش تطابق في القاعدة. ده مش معناه إن مفيش مرض — جرّب كلمة تانية أو راجع دكتور.");
             } else {
-                listNote.setText(query.isEmpty() ? ("بيّن أكتر " + shown.size() + " عرض من " + total + " — استخدم البحث للباقي")
+                listNote.setText(query.isEmpty() ? ("كل الأعراض: " + shown.size() + " عرض — استخدم البحث للوصول السريع")
                         : ("نتايج البحث: " + shown.size() + " عرض"));
             }
         }
@@ -396,13 +376,101 @@ public class MainActivity extends Activity {
         v.clearFocus();
     }
 
-    private void updatePicked() {
-        StringBuilder sb = new StringBuilder();
-        for (Store.Term t : picked.values()) {
-            if (sb.length() > 0) sb.append(" • ");
-            sb.append(t.label());
+    private static class Row {
+        LinearLayout root;
+        TextView box, title, sub, cnt;
+    }
+
+    private Row buildRow() {
+        Row r = new Row();
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(Ui.round(Ui.CARD, Ui.LINE, 12, this));
+        int q = Ui.dp(this, 12);
+        row.setPadding(q, q, q, q);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rp.setMargins(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4));
+        row.setLayoutParams(rp);
+
+        r.box = Ui.text(this, "", 15, 0xFFFFFFFF, true);
+        r.box.setGravity(Gravity.CENTER);
+        row.addView(r.box, new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tp.setMargins(Ui.dp(this, 10), 0, Ui.dp(this, 8), 0);
+        r.title = Ui.text(this, "", 16, Ui.TEXT, true);
+        r.sub = Ui.text(this, "", 11, Ui.TEXT2, false);
+        texts.addView(r.title);
+        texts.addView(r.sub);
+        row.addView(texts, tp);
+
+        r.cnt = Ui.text(this, "", 11, Ui.TEXT2, false);
+        row.addView(r.cnt);
+        r.root = row;
+        return r;
+    }
+
+    private void bindRow(Row r, Store.Term t) {
+        boolean sel = picked.containsKey(t.id);
+        r.box.setText(sel ? "✓" : "");
+        r.box.setBackground(Ui.round(sel ? Ui.PRIMARY : 0xFFFFFFFF, sel ? Ui.PRIMARY : Ui.LINE, 8, MainActivity.this));
+        r.title.setText(t.label());
+        if (t.ar != null && !t.ar.isEmpty() && t.en != null && !t.en.equals(t.ar)) {
+            r.sub.setText(t.en);
+            r.sub.setVisibility(View.VISIBLE);
+        } else {
+            r.sub.setVisibility(View.GONE);
         }
-        selectedText.setText(picked.isEmpty() ? "لسه مختارتش حاجة" : "المختار (" + picked.size() + "): " + sb);
+        r.cnt.setText(t.ndis + "");
+        r.root.setContentDescription(t.label() + (sel ? " — مختار" : ""));
+    }
+
+    private void updatePicked() {
+        if (pickedBar != null) {
+            pickedBar.removeAllViews();
+            pickedHeader.setText(picked.isEmpty() ? "لسه مختارتش حاجة — علّم على الأعراض اللي عندك"
+                    : "المختار (" + picked.size() + ") — دوس على ✕ تشيل العرض");
+            for (final Store.Term t : picked.values()) {
+                LinearLayout chip = new LinearLayout(MainActivity.this);
+                chip.setOrientation(LinearLayout.HORIZONTAL);
+                chip.setGravity(Gravity.CENTER_VERTICAL);
+                chip.setBackground(Ui.round(Ui.PRIMARY, Ui.PRIMARY, 16, MainActivity.this));
+                int cx = Ui.dp(MainActivity.this, 10), cy = Ui.dp(MainActivity.this, 6);
+                chip.setPadding(cx, cy, cx, cy);
+                TextView name = Ui.text(MainActivity.this, t.label(), 13, 0xFFFFFFFF, true);
+                chip.addView(name);
+                TextView x = Ui.text(MainActivity.this, " ✕", 13, 0xFFFFFFFF, true);
+                x.setPadding(Ui.dp(MainActivity.this, 6), 0, 0, 0);
+                chip.addView(x);
+                chip.setContentDescription(t.label() + " — امسح");
+                chip.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        picked.remove(t.id);
+                        adapter.notifyDataSetChanged();
+                        updatePicked();
+                    }
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.setMargins(0, 0, Ui.dp(MainActivity.this, 6), 0);
+                pickedBar.addView(chip, lp);
+            }
+            if (!picked.isEmpty()) {
+                TextView clear = Ui.text(MainActivity.this, "امسح الكل", 12, Ui.TEXT2, true);
+                clear.setPadding(Ui.dp(MainActivity.this, 8), Ui.dp(MainActivity.this, 6), Ui.dp(MainActivity.this, 8), Ui.dp(MainActivity.this, 6));
+                clear.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        picked.clear();
+                        adapter.notifyDataSetChanged();
+                        updatePicked();
+                        android.widget.Toast.makeText(MainActivity.this, "اتمسح الكل", android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                });
+                pickedBar.addView(clear);
+            }
+        }
         int n = picked.size();
         countText.setText(n < 2 ? "اختار عرضين على الأقل (مختار " + n + ")" : "مختار " + n + " عرض — جاهز");
         goButton.setBackground(Ui.round(n >= 2 ? Ui.PRIMARY : 0xFFCBDDE0, 0, 12, this));

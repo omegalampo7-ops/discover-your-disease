@@ -14,6 +14,14 @@ cd "$APP" || exit 1
 rm -rf build "$OUT"
 mkdir -p build/compiled build/gen build/classes build/dex "$OUT"
 
+echo "== index (gzip assets/disease.db -> app/assets/disease.db.gz)"
+python3 - <<'GZ'
+import gzip, pathlib
+src = pathlib.Path('/tmp/build/assets/disease.db').read_bytes()
+pathlib.Path('/tmp/build/app/assets/disease.db.gz').write_bytes(gzip.compress(src, 9, mtime=0))
+print('db bytes', len(src))
+GZ
+
 echo "== aapt2 compile"
 "$BT/aapt2" compile --dir res -o build/res.zip 2>&1 | tail -5
 echo "== aapt2 link"
@@ -45,10 +53,10 @@ echo "== sign"
 PASS=$(cat "$KSPASS_FILE")
 "$BT/apksigner" sign --ks "$KS" --ks-key-alias "$ALIAS" --ks-pass "pass:$PASS" \
     --key-pass "pass:$PASS" --v2-signing-enabled true --v3-signing-enabled true \
-    --out "$OUT/discover-your-disease-2.2.apk" build/aligned.apk 2>&1 | tail -10
+    --out "$OUT/discover-your-disease-2.5.apk" build/aligned.apk 2>&1 | tail -10
 echo "== verify"
-"$BT/apksigner" verify --print-certs "$OUT/discover-your-disease-2.2.apk" 2>&1 | head -20
-ls -l "$OUT/discover-your-disease-2.2.apk"
-unzip -l "$OUT/discover-your-disease-2.2.apk" | grep -E 'classes.dex|disease.db.gz|AndroidManifest' 
+"$BT/apksigner" verify --print-certs "$OUT/discover-your-disease-2.5.apk" 2>&1 | head -20
+ls -l "$OUT/discover-your-disease-2.5.apk"
+unzip -l "$OUT/discover-your-disease-2.5.apk" | grep -E 'classes.dex|disease.db.gz|AndroidManifest' 
 echo "== size"
-du -h "$OUT/discover-your-disease-2.2.apk"
+du -h "$OUT/discover-your-disease-2.5.apk"
