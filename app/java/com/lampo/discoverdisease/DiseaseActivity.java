@@ -84,7 +84,7 @@ public class DiseaseActivity extends Activity {
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = Ui.text(this, "رجوع ›", 14, 0xFFCDE7E6, false);
+        TextView back = Ui.text(this, "رجوع ‹", 14, 0xFFCDE7E6, false);
         back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
         topRow.addView(back, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         topRow.addView(Ui.pill(this, d.kindLabel(), 11, 0x33FFFFFF, 0xFFFFFFFF, true));
@@ -94,7 +94,7 @@ public class DiseaseActivity extends Activity {
         TextView name = Ui.text(this, nm, nm.length() > 34 ? 18 : 22, 0xFFFFFFFF, true);
         name.setPadding(0, Ui.dp(this, 8), 0, 0);
         head.addView(name);
-        if (d.ar != null && !d.ar.isEmpty()) head.addView(Ui.text(this, d.en, 13, 0xFFCDE7E6, false));
+        if (!d.enSub().isEmpty()) head.addView(Ui.text(this, d.enSub(), 13, 0xFFCDE7E6, false));
         head.addView(Ui.text(this, "المصدر مسجّل فيه " + Ui.arNum(d.n) + " علامة ومصطلح مرتبط بالمرض", 12, 0xFFCFE9E6, false));
         root.addView(head);
 
@@ -140,13 +140,13 @@ public class DiseaseActivity extends Activity {
         // ٣) المصدر واللينكات
         LinearLayout src = Ui.card(this);
         src.addView(Ui.text(this, "المصدر الرسمي", 14, Ui.TEXT, true));
-        src.addView(Ui.text(this, d.srcLabel() + " · " + d.src + ":" + d.ext, 12, Ui.TEXT2, false));
+        src.addView(Ui.text(this, d.sourceLine(), 12, Ui.TEXT2, false));
         final String url = d.url();
         TextView srcBtn = Ui.button(this, d.common() ? "افتح الحالة على ويكيداتا (CC0)" : "افتح المصدر الرسمي (" + d.srcLabel() + ")", Ui.PRIMARY, 0xFFFFFFFF);
         srcBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.open(DiseaseActivity.this, url); } });
         src.addView(srcBtn, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 10, 0, 6));
         final String ml = d.medlineUrl();
-        TextView mlBtn = Ui.button(this, "اقرا عن المرض على MedlinePlus", Ui.PRIMARY_LIGHT, Ui.PRIMARY);
+        TextView mlBtn = Ui.button(this, "اقرأ عن المرض على MedlinePlus", Ui.PRIMARY_LIGHT, Ui.PRIMARY);
         mlBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.open(DiseaseActivity.this, ml); } });
         src.addView(mlBtn, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 6));
         TextView shareBtn = Ui.button(this, "شارك المرض", 0xFFCBDDE0, 0xFF1F4B4A);

@@ -45,7 +45,12 @@ public class MainActivity extends Activity {
     private TextView loadTxt;
     private android.widget.ProgressBar loadBar;
     private TextView loadPct;
+    private static final int DISEASE_OPEN_DP = 120;    // سقف القسم عشان قائمة الأعراض تفضل باينة
+    private static final int DISEASE_CLOSED_DP = 30;
+    private boolean diseaseCollapsed = false;
+
     private LinearLayout catBar, quickBar;
+    private HorizontalScrollView catScroll, quickScroll;
     private static final String[] QUICK = {"سخونية", "كحة", "صداع", "وجع في البطن", "ترجيع", "إسهال",
             "دوخة", "تعب وإجهاد", "ضيق نفس", "وجع في المفاصل", "طفح جلدي", "رجفة"};
 
@@ -206,9 +211,9 @@ public class MainActivity extends Activity {
         LinearLayout dangerTexts = new LinearLayout(this);
         dangerTexts.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams dtlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        dtlp.setMargins(Ui.dp(this, 10), 0, 0, 0);
+        dtlp.setMarginStart(Ui.dp(this, 10));   // المسافة بين العلامة والنص في RTL
         dangerTexts.addView(Ui.text(this, "علامات خطر؟ اتصل بالإسعاف", 13, Ui.DANGER, true));
-        dangerTexts.addView(Ui.text(this, "ألم صدر · ضيق نفس شديد · علامات جلطة — 123", 11, 0xFF8A3A36, false));
+        dangerTexts.addView(Ui.text(this, "ألم صدر · ضيق نفس شديد · علامات جلطة — ١٢٣", 11, 0xFF8A3A36, false));
         dangerCard.addView(dangerTexts, dtlp);
         dangerCard.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { Ui.dial(MainActivity.this, "123"); }
@@ -234,6 +239,8 @@ public class MainActivity extends Activity {
         search.setHintTextColor(Ui.TEXT2);
         search.setBackgroundColor(0x00000000);
         search.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        search.setTextDirection(View.TEXT_DIRECTION_RTL);
+        search.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
         LinearLayout.LayoutParams etlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         searchWrap.addView(search, etlp);
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -253,7 +260,7 @@ public class MainActivity extends Activity {
         browseTexts.addView(Ui.text(this, "دليل الأمراض", 14, Ui.TEXT, true));
         browseTexts.addView(Ui.text(this, "دوّر باسم المرض في كل الأمراض المسجلة", 11, Ui.TEXT2, false));
         browseRow.addView(browseTexts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        browseRow.addView(Ui.text(this, "‹", 20, Ui.PRIMARY, true));
+        browseRow.addView(Ui.text(this, "›", 20, Ui.PRIMARY, true));
         browseRow.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { startActivity(new Intent(MainActivity.this, BrowseActivity.class)); }
         });
@@ -284,7 +291,10 @@ public class MainActivity extends Activity {
         catBar = new LinearLayout(this);
         catBar.setOrientation(LinearLayout.HORIZONTAL);
         catBar.setPadding(p, 0, p, 0);
+        hs.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        hs.setClipToPadding(false);
         hs.addView(catBar);
+        catScroll = hs;
         root.addView(hs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // quick picks: the everyday symptoms, one tap
@@ -293,7 +303,10 @@ public class MainActivity extends Activity {
         quickBar.setPadding(p, 0, p, 0);
         HorizontalScrollView qs = new HorizontalScrollView(this);
         qs.setHorizontalScrollBarEnabled(false);
+        qs.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        qs.setClipToPadding(false);
         qs.addView(quickBar);
+        quickScroll = qs;
         root.addView(qs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // selected symptoms: chips on top, each removable with one tap
@@ -365,7 +378,7 @@ public class MainActivity extends Activity {
         contentCol.setOrientation(LinearLayout.VERTICAL);
         contentCol.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         contentCol.addView(diseaseDivider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(this, 1))));
-        contentCol.addView(diseaseWrap, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 150)));
+        contentCol.addView(diseaseWrap, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, DISEASE_OPEN_DP)));
         root.addView(contentCol, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         // bottom bar
@@ -426,6 +439,12 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** أول الشيبس يبان من أوله — صفوف RTL أحياناً بتفتح مسكرولة. */
+    private void startOfRow(final View row) {
+        if (row == null) return;
+        row.post(new Runnable() { public void run() { row.scrollTo(0, 0); } });
+    }
+
     private void addCatChip(LinearLayout parent, final int id, String label) {
         TextView chip = Ui.text(this, label, 13, cat == id ? 0xFFFFFFFF : Ui.TEXT, cat == id);
         chip.setBackground(Ui.round(cat == id ? Ui.PRIMARY : Ui.CARD, cat == id ? Ui.PRIMARY : Ui.LINE, 16, this));
@@ -465,7 +484,7 @@ public class MainActivity extends Activity {
                     List<Store.Term> h = store.search(label, 0, 1);
                     if (!h.isEmpty()) hits.add(h.get(0));
                 }
-                runOnUiThread(new Runnable() { public void run() { addQuickChips(hits); } });
+                runOnUiThread(new Runnable() { public void run() { addQuickChips(hits); startOfRow(quickScroll); } });
             }
         }).start();
     }
@@ -495,6 +514,7 @@ public class MainActivity extends Activity {
         if (catBar == null || catBar.getChildCount() > 0) return;
         addCatChip(catBar, 0, "الكل");
         for (Store.Cat c : store.cats) addCatChip(catBar, c.id, c.ar);
+        startOfRow(catScroll);
     }
 
     private static final int PAGE = 80;
@@ -591,26 +611,65 @@ public class MainActivity extends Activity {
     private final android.os.Handler searchHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable searchTask = new Runnable() { public void run() { refresh(); } };
 
+    private void applyDiseaseHeight() {
+        if (diseaseWrap == null) return;
+        ViewGroup.LayoutParams lp = diseaseWrap.getLayoutParams();
+        if (lp == null) return;
+        lp.height = Ui.dp(this, diseaseCollapsed ? DISEASE_CLOSED_DP : DISEASE_OPEN_DP);
+        diseaseWrap.setLayoutParams(lp);
+    }
+
     private void showDiseaseBox(boolean show) {
         if (diseaseBox != null) diseaseBox.setVisibility(show ? View.VISIBLE : View.GONE);
         if (diseaseWrap != null) diseaseWrap.setVisibility(show ? View.VISIBLE : View.GONE);
         if (diseaseDivider != null) diseaseDivider.setVisibility(show ? View.VISIBLE : View.GONE);
     }
 
+    private List<Store.Disease> diseaseHits;
+    private String diseaseQuery = "";
+
     /** الأمراض اللي اسمها فيه اللي كتبته — تحت قائمة الأعراض، مش فوقها. بترسم نتيجة محسوبة في الخلفية. */
     private void showDiseaseMatches(List<Store.Disease> hits, String query0) {
         if (diseaseBox == null) return;
+        String q = query0 == null ? "" : query0.trim();
+        if (q.length() < 2 || store.meta.isEmpty() || hits == null || hits.isEmpty()) {
+            diseaseHits = null; diseaseQuery = q;
+            diseaseBox.removeAllViews();
+            showDiseaseBox(false);
+            return;
+        }
+        diseaseHits = hits; diseaseQuery = q;
+        renderDiseaseMatches();
+        showDiseaseBox(true);
+    }
+
+    private void renderDiseaseMatches() {
+        if (diseaseBox == null || diseaseHits == null) return;
+        final String q = diseaseQuery;
         diseaseBox.removeAllViews();
-        final String q = query0 == null ? "" : query0.trim();
-        if (q.length() < 2 || store.meta.isEmpty() || hits == null || hits.isEmpty()) { showDiseaseBox(false); return; }
-        diseaseBox.addView(Ui.text(this, "أمراض اسمها فيه \"" + q + "\" — من دليل الأمراض", 12, Ui.TEXT2, true));
-        for (final Store.Disease d : hits) {
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setBackgroundColor(Ui.CARD);
+        TextView headTxt = Ui.text(this, "أمراض اسمها فيه \"" + q + "\" — من دليل الأمراض", 12, Ui.TEXT2, true);
+        head.addView(headTxt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(Ui.text(this, diseaseCollapsed ? "افتح ›" : "طيّ ‹", 12, Ui.PRIMARY, true));
+        head.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                diseaseCollapsed = !diseaseCollapsed;
+                applyDiseaseHeight();
+                renderDiseaseMatches();
+            }
+        });
+        diseaseBox.addView(head);
+        if (diseaseCollapsed) return;
+        for (final Store.Disease d : diseaseHits) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.VERTICAL);
             row.setBackground(Ui.round(Ui.CARD, Ui.LINE, 10, this));
             row.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
             row.addView(Ui.text(this, d.label(), 14, Ui.TEXT, true));
-            if (d.ar != null && !d.ar.isEmpty()) row.addView(Ui.text(this, d.en, 11, Ui.TEXT2, false));
+            if (!d.enSub().isEmpty()) row.addView(Ui.text(this, d.enSub(), 11, Ui.TEXT2, false));
             row.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { showDisease(d); }
             });
@@ -628,7 +687,6 @@ public class MainActivity extends Activity {
             }
         });
         diseaseBox.addView(all);
-        showDiseaseBox(true);
     }
 
     private void showDisease(final Store.Disease d) {
@@ -699,8 +757,8 @@ public class MainActivity extends Activity {
         if (t.ar == null || t.ar.isEmpty()) {
             r.sub.setText("الاسم العربي غير متوفر");
             r.sub.setVisibility(View.VISIBLE);
-        } else if (t.en != null && !t.en.equals(t.ar)) {
-            r.sub.setText(t.en);
+        } else if (!t.enSub().isEmpty()) {
+            r.sub.setText(t.enSub());
             r.sub.setVisibility(View.VISIBLE);
         } else {
             r.sub.setVisibility(View.GONE);
@@ -724,7 +782,7 @@ public class MainActivity extends Activity {
                 TextView name = Ui.text(MainActivity.this, t.label(), 13, 0xFFFFFFFF, true);
                 chip.addView(name);
                 TextView x = Ui.glyph(MainActivity.this, "✕", 12, 0xFFFFFFFF);
-                x.setPadding(Ui.dp(MainActivity.this, 6), 0, 0, 0);
+                x.setPaddingRelative(Ui.dp(MainActivity.this, 6), 0, 0, 0);
                 chip.addView(x);
                 chip.setContentDescription(t.label() + " — امسح");
                 chip.setOnClickListener(new View.OnClickListener() {

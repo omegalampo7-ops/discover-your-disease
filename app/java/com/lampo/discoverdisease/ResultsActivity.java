@@ -70,7 +70,7 @@ public class ResultsActivity extends Activity {
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setBackground(Ui.hero(this));
         head.setPadding(p, p, p, p);
-        TextView back = Ui.text(this, "رجوع ›", 14, 0xFFCDE7E6, false);
+        TextView back = Ui.text(this, "رجوع ‹", 14, 0xFFCDE7E6, false);
         back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
         head.addView(back);
         TextView title = Ui.text(this, "  أمراض مرتبطة بأعراضك", 21, 0xFFFFFFFF, true);
@@ -114,21 +114,31 @@ public class ResultsActivity extends Activity {
             }
         }
         if (!redLines.isEmpty()) {
-            // فلاج أفكار إيذاء النفس لوحده مش حالة إسعاف: العنوان والرقم بيتغيروا لخط الدعم النفسي
+            // فلاج أفكار إيذاء النفس لوحده مش حالة إسعاف: كارت هادي ورقم خط الدعم، مش كارت الطوارئ الأحمر
             boolean hasSuicide = redIds.contains(SUICIDE_FLAG);
             boolean hasOther = redIds.size() > (hasSuicide ? 1 : 0);
             boolean supportOnly = hasSuicide && !hasOther;
-            LinearLayout card = Ui.card(this);
-            card.setBackground(Ui.round(Ui.DANGER_LIGHT, Ui.DANGER, 14, this));
-            card.addView(Ui.text(this, supportOnly ? "علامات خطر — اتصل بخط الدعم ٠٨٠٠٨٨٨٠٧٠٠" : "علامات خطر — اتصل بالإسعاف ١٢٣", 17, Ui.DANGER, true));
-            if (hasSuicide && !supportOnly) card.addView(Ui.text(this, "وللضغط النفسي: خط الدعم ٠٨٠٠٨٨٨٠٧٠٠", 14, Ui.DANGER, true));
             StringBuilder sb = new StringBuilder();
             for (String s : redLines) sb.append(s).append("\n");
-            card.addView(Ui.text(this, sb.toString().trim(), 14, Ui.TEXT, false));
-            final String dialNum = supportOnly ? "08008880700" : "123";
-            TextView call = Ui.button(this, supportOnly ? "اتصل بخط الدعم ٠٨٠٠٨٨٨٠٧٠٠" : "اتصل بالإسعاف ١٢٣", Ui.DANGER, 0xFFFFFFFF);
-            call.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.dial(ResultsActivity.this, dialNum); } });
-            card.addView(call, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 10, 0, 0));
+            LinearLayout card = Ui.card(this);
+            if (supportOnly) {
+                card.setBackground(Ui.round(0xFFEAF6F5, Ui.PRIMARY, 14, this));
+                card.addView(Ui.text(this, "لازم تكلم حد", 18, Ui.PRIMARY, true));
+                card.addView(Ui.text(this, "مش لازم تعدّي ده لوحدك. كلم حد قريب منك، أو اتصل بخط دعم الصحة النفسية في مصر — مجاني وبيرد عليك حد.", 14, Ui.TEXT, false));
+                card.addView(Ui.text(this, "٠٨٠٠٨٨٨٠٧٠٠", 20, Ui.PRIMARY, true));
+                card.addView(Ui.text(this, sb.toString().trim(), 13, Ui.TEXT2, false));
+                TextView call = Ui.button(this, "اتصل بخط الدعم ٠٨٠٠٨٨٨٠٧٠٠", Ui.PRIMARY, 0xFFFFFFFF);
+                call.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.dial(ResultsActivity.this, "08008880700"); } });
+                card.addView(call, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 10, 0, 0));
+            } else {
+                card.setBackground(Ui.round(Ui.DANGER_LIGHT, Ui.DANGER, 14, this));
+                card.addView(Ui.text(this, "علامات خطر — اتصل بالإسعاف ١٢٣", 17, Ui.DANGER, true));
+                if (hasSuicide) card.addView(Ui.text(this, "وللضغط النفسي: خط الدعم ٠٨٠٠٨٨٨٠٧٠٠", 14, Ui.DANGER, true));
+                card.addView(Ui.text(this, sb.toString().trim(), 14, Ui.TEXT, false));
+                TextView call = Ui.button(this, "اتصل بالإسعاف ١٢٣", Ui.DANGER, 0xFFFFFFFF);
+                call.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.dial(ResultsActivity.this, "123"); } });
+                card.addView(call, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 10, 0, 0));
+            }
             headBox.addView(card, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 0, 0, 8));
         }
 
@@ -192,8 +202,8 @@ public class ResultsActivity extends Activity {
                 LinearLayout texts = new LinearLayout(ResultsActivity.this);
                 texts.setOrientation(LinearLayout.VERTICAL);
                 texts.addView(Ui.text(ResultsActivity.this, r.d.label(), 16, Ui.TEXT, true));
-                if (r.d.ar != null && !r.d.ar.isEmpty())
-                    texts.addView(Ui.text(ResultsActivity.this, r.d.en, 11, Ui.TEXT2, false));
+                if (!r.d.enSub().isEmpty())
+                    texts.addView(Ui.text(ResultsActivity.this, r.d.enSub(), 11, Ui.TEXT2, false));
                 top.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 card.addView(top);
 
@@ -203,7 +213,10 @@ public class ResultsActivity extends Activity {
                 TextView kind = Ui.pill(ResultsActivity.this, r.d.kindLabel(), 11,
                         r.d.common() ? Ui.ACCENT : Ui.CHIP_BG, r.d.common() ? 0xFFFFFFFF : Ui.TEXT2, true);
                 pills.addView(kind);
-                TextView sub = Ui.pill(ResultsActivity.this, Ui.arNum(r.matched) + " من " + Ui.arNum(sel.length) + " أعراض", 11, Ui.PRIMARY_LIGHT, Ui.PRIMARY, true);
+                String matchTxt = r.matched == 1
+                        ? ("عرض واحد من " + Ui.arNum(sel.length))
+                        : (Ui.arNum(r.matched) + " من " + Ui.arNum(sel.length) + " أعراض");
+                TextView sub = Ui.pill(ResultsActivity.this, matchTxt, 11, Ui.PRIMARY_LIGHT, Ui.PRIMARY, true);
                 LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 plp.setMargins(Ui.dp(ResultsActivity.this, 6), 0, 0, 0);
                 pills.addView(sub, plp);

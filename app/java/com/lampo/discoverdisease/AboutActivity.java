@@ -45,7 +45,7 @@ public class AboutActivity extends Activity {
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setBackgroundColor(Ui.PRIMARY);
         head.setPadding(p, p, p, p);
-        TextView back = Ui.text(this, "رجوع ›", 14, 0xFFCDE7E6, false);
+        TextView back = Ui.text(this, "رجوع ‹", 14, 0xFFCDE7E6, false);
         back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
         head.addView(back);
         head.addView(Ui.text(this, "  عن التطبيق والمصادر", 19, 0xFFFFFFFF, true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -61,17 +61,23 @@ public class AboutActivity extends Activity {
         Ui.padNavBar(sc);
 
         add(box, "التطبيق ده إيه", "تختار الأعراض اللي عندك، والتطبيق يعرض الأمراض المسجّلة علمياً اللي فيها الأعراض دي، مرتبة حسب مدى توافقها. كل مرض معاه مصدره الرسمي ولينك يفتح.\n\nالتطبيق معلومات بس: مش بيشخّص، ومش بيقول إن عندك المرض بشكل مؤكد، ومفيهوش جرعات أدوية ولا نصايح علاج. أي قرار علاجي مع الدكتور.");
-        add(box, "الفهرس", "عدد الحالات: " + s.meta.get("n_dis") + "\nمنها " + s.meta.get("n_dis_hpo") + " مرض نادر/وراثي موثّق (HPO) و" + s.meta.get("n_dis_common") + " حالة شائعة\nعدد روابط حالة↔عرض: " + s.meta.get("n_ann") + "\nعدد الأعراض: " + s.meta.get("n_terms") + " (منها " + s.meta.get("n_terms_ar") + " باسم عربي)\n\nده مش كل أمراض الدنيا: دي الحالات اللي ليها توثيق للأعراض. حالات شائعة كتير لسه مش موجودة (زي ارتفاع ضغط الدم والسكتة الدماغية)، ولو عرضك مش موجود لازم تكشف عند دكتور.");
-        add(box, "Human Phenotype Ontology (HPO)", "المصدر الأساسي لربط الأعراض بالأمراض.\nنسخة الأونتولوجي: " + s.meta.get("hpo_ontology_version") + "\nنسخة الروابط: " + s.meta.get("hpo_annotation_version") + "\n\nإقرار: المنتج ده بيستخدم Human Phenotype Ontology (HPO). حقوق HPO محفوظة لمشروع HPO، والاستخدام بإذن ترخيصهم: https://hpo.jax.org/app/license\n\nالاستشهاد: " + s.meta.get("hpo_citation") + "\n\nمحتوى HPO المستخدم هنا مش متغيّر، وعلاقاته المنطقية زي ما هي.");
+        add(box, "الفهرس", "عدد الحالات: " + num("n_dis") + "\nمنها " + num("n_dis_hpo") + " مرض نادر/وراثي موثّق (HPO) و" + num("n_dis_common") + " حالة شائعة\nعدد روابط حالة↔عرض: " + num("n_ann") + "\nعدد الأعراض: " + num("n_terms") + " (منها " + num("n_terms_ar") + " باسم عربي)\n\nده مش كل أمراض الدنيا: دي الحالات اللي ليها توثيق للأعراض. حالات شائعة كتير لسه مش موجودة (زي ارتفاع ضغط الدم والسكتة الدماغية)، ولو عرضك مش موجود لازم تكشف عند دكتور.");
+        add(box, "Human Phenotype Ontology (HPO)", "المصدر الأساسي لربط الأعراض بالأمراض.\nنسخة الأونتولوجي: " + dt("hpo_ontology_version") + "\nنسخة الروابط: " + dt("hpo_annotation_version") + "\n\nإقرار: المنتج ده بيستخدم Human Phenotype Ontology (HPO). حقوق HPO محفوظة لمشروع HPO، والاستخدام بإذن ترخيصهم: https://hpo.jax.org/app/license\n\nالاستشهاد: " + s.meta.get("hpo_citation") + "\n\nمحتوى HPO المستخدم هنا مش متغيّر، وعلاقاته المنطقية زي ما هي.");
         add(box, "أسماء الأعراض بالعربي", s.meta.get("ar_labels_source") + ". الأعراض الشائعة اتراجعت واتصلحت يدوياً، والباقي زي ما المصدر نشرها.");
         add(box, "Orphanet", "بيانات الأمراض النادرة وروابطها. الترخيص: CC BY 4.0 — https://www.orphadata.com/\n" + s.meta.get("orphanet_license"));
         add(box, "MedlinePlus", "لينكات للقراءة بس، مفيش نص منسوخ. المصدر: U.S. National Library of Medicine. \"Source: National Library of Medicine\".");
-        add(box, "Wikidata (CC0) — الحالات الشائعة", "أسماء الحالات الشائعة بالعربي، وقوائم أعراضها، من Wikidata تحت ترخيص CC0 — https://www.wikidata.org/\nكل حالة شائعة معاها رقم العنصر بتاعها (QID) في خانة المصدر، وتقدر تفتحها وتشوف الأعراض ومصادرها.\n\nعدد الحالات الشائعة في الفهرس: " + s.meta.get("n_dis_common") + "\n\nوأسماء الأمراض النادرة بالعربي كمان من Wikidata: " + s.meta.get("n_dis_ar") + " من " + s.meta.get("n_dis_hpo") + ". الباقي بيتعرض بالاسم العلمي الإنجليزي زي ما هو في المصدر، لأننا مش بنخترع ترجمات طبية.");
+        add(box, "Wikidata (CC0) — الحالات الشائعة", "أسماء الحالات الشائعة بالعربي، وقوائم أعراضها، من Wikidata تحت ترخيص CC0 — https://www.wikidata.org/\nكل حالة شائعة معاها رقم العنصر بتاعها (QID) في خانة المصدر، وتقدر تفتحها وتشوف الأعراض ومصادرها.\n\nعدد الحالات الشائعة في الفهرس: " + num("n_dis_common") + "\n\nوأسماء الأمراض النادرة بالعربي كمان من Wikidata: " + num("n_dis_ar") + " من " + num("n_dis_hpo") + ". الباقي بيتعرض بالاسم العلمي الإنجليزي زي ما هو في المصدر، لأننا مش بنخترع ترجمات طبية.");
         add(box, "مصادر رسمية للحالات الشائعة (ملك عام)", "أعراض حالات زي السكتة الدماغية والصرع والاكتئاب وقصور الكلى المزمن وتليف الكبد وانقطاع النفس النومي وأنيميا نقص الحديد وهشاشة العظام والزرق مأخوذة من صفحات حكومية أمريكية ملك عام: CDC، NIDDK/NIH، NHLBI/NIH، NIAMS/NIH، NEI/NIH. لينك الصفحة اللي اتاخدت منها الأعراض موجود جوه تفاصيل كل حالة.\n\nفيه حالات شائعة مالهاش أعراض أصلاً (ارتفاع ضغط الدم، السمنة) فمش موجودة في الفهرس عن قصد: التطبيق بيدور بالأعراض، والحالتين دول بيتكشفوا بقياس الضغط والوزن عند الدكتور.");
-        add(box, "أرقام الطوارئ في مصر", "الإسعاف: 123\nالشرطة: 122\nخط دعم الصحة النفسية: 08008880700");
-        add(box, "النسخة", "نسخة التطبيق: " + versionName() + " (" + versionCode() + ")\nالفهرس اتبني: " + s.meta.get("built"));
+        add(box, "أرقام الطوارئ في مصر", "الإسعاف: ١٢٣\nالشرطة: ١٢٢\nخط دعم الصحة النفسية: ٠٨٠٠٨٨٨٠٧٠٠");
+        add(box, "النسخة", "نسخة التطبيق: " + Ui.arNum(versionName()) + " (" + Ui.arNum(versionCode()) + ")\nالفهرس اتبني: " + dt("built"));
         setContentView(root);
     }
+
+    /** رقم من الميتاداتا بالفورميتر الوحيد: ١٢٬٩٣٧ */
+    private String num(String key) { return Ui.arNum(Store.get(this).meta.get(key)); }
+
+    /** تاريخ من الميتاداتا مكتوب بالكلام: ١ سبتمبر ٢٠٢٦ */
+    private String dt(String key) { return Ui.dateAr(Store.get(this).meta.get(key)); }
 
     private String versionName() {
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }

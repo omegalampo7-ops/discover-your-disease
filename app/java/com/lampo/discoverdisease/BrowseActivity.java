@@ -89,7 +89,7 @@ public class BrowseActivity extends Activity {
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = Ui.text(this, "رجوع ›", 14, 0xFFCDE7E6, false);
+        TextView back = Ui.text(this, "رجوع ‹", 14, 0xFFCDE7E6, false);
         back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
         topRow.addView(back, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         topRow.addView(Ui.pill(this, "دليل الأمراض", 11, 0x33FFFFFF, 0xFFFFFFFF, true));
@@ -223,8 +223,9 @@ public class BrowseActivity extends Activity {
     private void bindRow(Row r, Store.Disease d) {
         r.name.setText(d.label());
         boolean hasAr = d.ar != null && !d.ar.isEmpty();
-        r.en.setText(hasAr ? d.en : "");
-        r.en.setVisibility(hasAr ? View.VISIBLE : View.GONE);
+        String enSub = d.enSub();
+        r.en.setText(enSub);
+        r.en.setVisibility(enSub.isEmpty() ? View.GONE : View.VISIBLE);
         r.kind.setText(d.kindLabel());
         r.kind.setBackground(Ui.round(d.common() ? Ui.ACCENT : Ui.CHIP_BG, 0, 20, this));
         r.kind.setTextColor(d.common() ? 0xFFFFFFFF : Ui.TEXT2);

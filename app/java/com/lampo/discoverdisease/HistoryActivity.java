@@ -47,7 +47,7 @@ public class HistoryActivity extends Activity {
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setBackgroundColor(Ui.PRIMARY);
         head.setPadding(p, p, p, p);
-        TextView back = Ui.text(this, "رجوع ›", 14, 0xFFCDE7E6, false);
+        TextView back = Ui.text(this, "رجوع ‹", 14, 0xFFCDE7E6, false);
         back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
         head.addView(back);
         head.addView(Ui.text(this, "  سجل الاختبارات", 19, 0xFFFFFFFF, true),
@@ -94,7 +94,9 @@ public class HistoryActivity extends Activity {
             }
         });
 
-        TextView clear = Ui.button(this, "امسح السجل كله", 0xFFCBDDE0, 0xFF7C8F93);
+        // إجراء خطير شغال: إطار أحمر ونص أحمر، مش نفس رمادي الأزرار المعطّلة
+        TextView clear = Ui.button(this, "امسح السجل كله", 0xFFFFFFFF, Ui.DANGER);
+        clear.setBackground(Ui.round(0xFFFFF6F5, Ui.DANGER, 14, this));
         clear.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 new android.app.AlertDialog.Builder(HistoryActivity.this)
@@ -131,7 +133,7 @@ public class HistoryActivity extends Activity {
         head.setBackgroundColor(Ui.PRIMARY);
         int p = Ui.dp(this, 14);
         head.setPadding(p, p, p, p);
-        TextView back = Ui.text(this, "رجوع ›", 14, 0xFFCDE7E6, false);
+        TextView back = Ui.text(this, "رجوع ‹", 14, 0xFFCDE7E6, false);
         back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
         head.addView(back);
         head.addView(Ui.text(this, "  سجل الاختبارات", 19, 0xFFFFFFFF, true),

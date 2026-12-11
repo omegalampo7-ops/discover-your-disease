@@ -229,19 +229,60 @@ public class Ui {
         v.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
     }
 
-    /** أرقام عربية-هندية: 3 -> ٣ */
+    /**
+     * الفورميتر الوحيد للأرقام في التطبيق: أرقام عربية-هندية وفاصل آلاف «٬».
+     * 3 -> ٣ · 11536 -> ١١٬٥٣٦ · 2026 -> ٢٬٠٢٦ (التواريخ بتتنسّق قبله بـdateAr).
+     */
     public static String arNum(String s) {
         if (s == null) return "";
-        StringBuilder b = new StringBuilder(s.length());
-        for (int i = 0; i < s.length(); i++) {
+        StringBuilder b = new StringBuilder(s.length() + 4);
+        int i = 0;
+        while (i < s.length()) {
             char ch = s.charAt(i);
-            if (ch >= '0' && ch <= '9') b.append((char) ('\u0660' + (ch - '0')));
-            else b.append(ch);
+            if (ch < '0' || ch > '9') { b.append(ch); i++; continue; }
+            int j = i;
+            while (j < s.length() && s.charAt(j) >= '0' && s.charAt(j) <= '9') j++;
+            String run = s.substring(i, j);
+            int start = b.length();
+            int digits = 0;
+            for (int k = 0; k < run.length(); k++) {
+                if (digits > 0 && (run.length() - k) % 3 == 0) b.append('\u066c');   // ٬
+                b.append((char) ('\u0660' + (run.charAt(k) - '0')));
+                digits++;
+            }
+            i = j;
         }
         return b.toString();
     }
 
     public static String arNum(int n) { return arNum(Integer.toString(n)); }
+
+    /** تحويل الأرقام لسنة/يوم من غير فاصل آلاف (التواريخ مش أعداد) */
+    public static String digits(int n) {
+        String v = Integer.toString(n);
+        StringBuilder b = new StringBuilder(v.length());
+        for (int i = 0; i < v.length(); i++) b.append((char) ('\u0660' + (v.charAt(i) - '0')));
+        return b.toString();
+    }
+
+    private static final String[] AR_MONTHS = {"يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+            "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"};
+
+    /** تاريخ بصيغة ISO (2026-09-01) -> «١ سبتمبر ٢٠٢٦». مكتوب بالكلام عشان البيدي ميتصرفش فيه. */
+    public static String dateAr(String iso) {
+        if (iso == null) return "";
+        String v = iso.trim();
+        if (v.length() < 10) return v;
+        try {
+            int y = Integer.parseInt(v.substring(0, 4));
+            int m = Integer.parseInt(v.substring(5, 7));
+            int d = Integer.parseInt(v.substring(8, 10));
+            if (m < 1 || m > 12) return v;
+            return digits(d) + " " + AR_MONTHS[m - 1] + " " + digits(y);
+        } catch (Throwable t) {
+            return v;
+        }
+    }
 
     /** رموز (✓ ✕) مش موجودة في خط Cairo: بنرسمها بخط النظام. */
     public static TextView glyph(Context c, String s, float sp, int color) {

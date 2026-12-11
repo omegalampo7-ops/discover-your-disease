@@ -22,6 +22,14 @@ public class Store {
         public int cat, ndis, parent;
         public boolean selectable;
         public String label() { return ar == null || ar.isEmpty() ? en : ar; }
+
+        /** الاسم الإنجليزي تحت العربي — بيتخفي لو مكرر أو فيه حروف عربية. */
+        public String enSub() {
+            if (en == null || en.trim().isEmpty()) return "";
+            if (Core.isArabic(en)) return "";
+            if (ar != null && !ar.trim().isEmpty() && ar.trim().equalsIgnoreCase(en.trim())) return "";
+            return en;
+        }
     }
 
     public static class Cat {
@@ -34,7 +42,24 @@ public class Store {
         public String en, ar, src, ext;
         public String label() { return ar == null || ar.isEmpty() ? en : ar; }
         public boolean common() { return kind == 1; }
-        public String kindLabel() { return kind == 1 ? "حالة شائعة" : "نوع مريض"; }
+        public String kindLabel() { return kind == 1 ? "حالة شائعة" : "نوع نادر"; }
+
+        /** الاسم الإنجليزي اللي يتعرض تحت العربي — بيتخفي لو مكرر أو فيه حروف عربية. */
+        public String enSub() {
+            if (en == null || en.trim().isEmpty()) return "";
+            if (Core.isArabic(en)) return "";
+            if (ar != null && !ar.trim().isEmpty() && ar.trim().equalsIgnoreCase(en.trim())) return "";
+            return en;
+        }
+
+        /** سطر المصدر من غير تكرار: «OMIM:612227» بدل «OMIM · OMIM:612227». */
+        public String sourceLine() {
+            String lab = srcLabel();
+            if (ext == null || ext.trim().isEmpty()) return lab;
+            String id = src + ":" + ext;
+            if (lab.equalsIgnoreCase(src) || id.startsWith(lab + ":")) return id;
+            return lab + " · " + id;
+        }
         public String srcLabel() {
             if ("WD".equals(src)) return "حالات شائعة — ويكيداتا";
             if ("CDC".equals(src)) return "CDC (ملك عام)";
