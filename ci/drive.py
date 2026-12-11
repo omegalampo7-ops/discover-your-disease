@@ -433,7 +433,7 @@ if tap_text('أفكار إيذاء النفس أو الانتحار', exact=True
         time.sleep(4)
         x = dump()
         shot('13-support-card')
-        check(x, ['08008880700'], 'mental-health line present with the red-flag card')
+        check(x, ['لازم تكلم حد', '08008880700'], 'calm support card with its hotline')
         head = [n['text'] for n in nodes(x) if 'علامات خطر' in n['text'] or 'كلم حد' in n['text']]
         print('CARD HEADLINE:', head)
         back()
@@ -442,6 +442,20 @@ if tap_text('أفكار إيذاء النفس أو الانتحار', exact=True
         record('support card results', False, 'results did not open')
 else:
     record('pick suicidal ideation', False, 'term not on screen')
+
+print('== the disease-name panel folds, so the symptom list keeps its rows')
+fresh()
+type_into_search('سكري')
+if tap_text('طيّ'):
+    time.sleep(2)
+    x = dump()
+    shot('14b-panel-folded')
+    check(x, ['نتايج البحث'], 'symptom list still on screen with the panel folded')
+    if not tap_text('افتح'):
+        record('panel expands again', None, '«افتح» was not on screen after folding')
+    time.sleep(1)
+else:
+    record('fold the disease panel', False, 'the «طيّ» control was not on the panel header')
 
 print('== disease directory: type a name there and time the filtering')
 fresh()
