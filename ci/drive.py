@@ -297,9 +297,28 @@ if not wait_for(PICKER, 150):
 record('picker list is on screen', True)
 shot('02-picker')
 
+print('== «سجلي» before any test: the empty state')
+if tap_text('سجلي'):
+    time.sleep(3)
+    x = dump()
+    shot('02b-history-empty')
+    check(x, ['سجلي'], 'history opened')
+    visible()
+    back()
+else:
+    record('open history', False, '«سجلي» not tappable on the picker')
+
 print('== normal symptoms: fever + cough')
 type_into_search('fever')
 shot('03-search-fever')
+
+print('== one Arabic letter: the widest result set the picker can show')
+fresh()
+type_into_search('س')
+shot('03b-picker-one-letter')
+x = dump()
+check(x, ['نتايج البحث'], 'one-letter search shows a result count')
+visible()
 if not tap_text('سخونية / حرارة', exact=True):
     record('pick fever', False, 'term not on screen after searching fever')
 type_into_search('cough')
@@ -312,6 +331,16 @@ if not open_results():
 time.sleep(4)
 x = dump()
 shot('05-results')
+
+if tap_text('إزاي بنحسب النتيجة'):
+    time.sleep(2)
+    shot('05b-methodology-open')
+    x = dump()
+    check(x, ['إزاي بنحسب النتيجة'], 'methodology expands')
+    tap_text('إزاي بنحسب النتيجة')
+    time.sleep(1)
+else:
+    record('expand the methodology', None, 'the «إزاي بنحسب النتيجة» row was not on screen')
 check(x, RESULTS, 'results screen framing')
 if find(x, '%'):
     record('no percentage or score on screen', False, 'a % sign is on screen')
@@ -351,6 +380,11 @@ if tap_text('المصدر: Orphanet') or tap_text('المصدر: OMIM') or tap_t
     time.sleep(2)
     x = dump()
     shot('09-detail')
+    for _ in range(3):
+        subprocess.run(ADB + ['shell', 'input', 'swipe', '540', '1500', '540', '600', '300'], capture_output=True)
+        time.sleep(1)
+    shot('09b-detail-scrolled')
+    visible()
     check(x, ['افتح المصدر الرسمي', 'MedlinePlus'], 'disease detail has source + MedlinePlus')
     check(x, ['علامات ومصطلحات مرتبطة في المصدر'], 'detail names source terms as signs/terms, not symptoms')
 else:
@@ -438,7 +472,29 @@ if tap_text('عن التطبيق'):
 else:
     record('open about', False, '«عن التطبيق» not tappable')
 
+print('== «سجلي» after the flow: one saved test')
+fresh()
+if tap_text('سجلي'):
+    time.sleep(3)
+    shot('16-history-with-entry')
+    x = dump()
+    check(x, ['سجلي'], 'history opened with a saved test')
+    visible()
+    back()
+else:
+    record('open history after the flow', False, '«سجلي» not tappable')
+
+print('== search timing: 12 queries typed into the same box a person types into')
+subprocess.run(['adb', 'shell', 'am', 'force-stop', PKG], capture_output=True)
+time.sleep(1)
+QUERIES = 'س,سخ,سخو,سخونية,كحة,صداع,سكري,التهاب,أنيميا,fever,alport,zzzz'
+subprocess.run(['adb', 'shell', 'am', 'start', '-n', PKG + '/.MainActivity', '--es', 'dydbench', QUERIES], capture_output=True)
+time.sleep(6 + 2 * len(QUERIES.split(',')) + 6)
+shot('16-search-bench')
+x = dump()
+check(x, ['نتايج البحث'], 'benchmark left the picker on a result screen')
+visible()
 dyd_search_lines()
-print('\nFAILURES:', FAILS if FAILS else 'none')
+print('\nFAILURES:' , FAILS if FAILS else 'none')
 print('SKIPPED :', SKIPS if SKIPS else 'none')
 sys.exit(1 if FAILS else 0)
