@@ -439,10 +439,20 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** أول الشيبس يبان من أوله — صفوف RTL أحياناً بتفتح مسكرولة. */
+    /**
+     * أول الشيبس يبان من أوله. في RTL محتوى الصف بيبدأ من اليمين، فـscrollX = 0 هو آخر الصف
+     * مش أوله — علشان كده بنروح لأقصى سكرول (اللي هو البداية).
+     */
     private void startOfRow(final View row) {
-        if (row == null) return;
-        row.post(new Runnable() { public void run() { row.scrollTo(0, 0); } });
+        if (!(row instanceof HorizontalScrollView)) return;
+        final HorizontalScrollView h = (HorizontalScrollView) row;
+        h.post(new Runnable() {
+            public void run() {
+                View child = h.getChildAt(0);
+                if (child == null) return;
+                h.scrollTo(Math.max(0, child.getWidth() - h.getWidth()), 0);
+            }
+        });
     }
 
     private void addCatChip(LinearLayout parent, final int id, String label) {
