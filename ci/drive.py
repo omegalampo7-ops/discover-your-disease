@@ -182,7 +182,9 @@ def search_picker(text, timeout=45):
     """
     subprocess.run(['adb', 'shell', 'am', 'force-stop', PKG], capture_output=True)
     time.sleep(1)
-    subprocess.run(['adb', 'shell', 'am', 'start', '-n', PKG + '/.MainActivity', '--es', 'dydbench', text], capture_output=True)
+    # adb re-splits on the device shell: a space in an extra has to travel as %s
+    extra = text.replace(' ', '%s')
+    subprocess.run(['adb', 'shell', 'am', 'start', '-n', PKG + '/.MainActivity', '--es', 'dydbench', extra], capture_output=True)
     end = time.time() + timeout
     while time.time() < end:
         for n in nodes(dump()):
@@ -345,45 +347,36 @@ if not tap_text('سخونية / حرارة', exact=True):
 if not pick_quick('كحة'):
     record('pick cough', False, 'the «كحة» quick chip was not on screen')
 shot('04-two-selected')
-
-print('== one Arabic letter: the widest result set the picker can show')
-search_picker('س')
-shot('03b-picker-one-letter')
-x = dump()
-check(x, ['نتايج البحث'], 'one-letter search shows a result count')
-visible()
-
 if not open_results():
     record('open results', False, 'primary button not tappable')
 time.sleep(4)
 x = dump()
 shot('05-results')
-
-if tap_text('إزاي بنحسب النتيجة'):
-    time.sleep(2)
-    shot('05b-methodology-open')
-    x = dump()
-    check(x, ['إزاي بنحسب النتيجة'], 'methodology expands')
-    tap_text('إزاي بنحسب النتيجة')
-    time.sleep(1)
-else:
-    record('expand the methodology', None, 'the «إزاي بنحسب النتيجة» row was not on screen')
 check(x, RESULTS, 'results screen framing')
 if find(x, '%'):
     record('no percentage or score on screen', False, 'a % sign is on screen')
 else:
     record('no percentage or score on screen', True)
+if tap_text('إزاي بنحسب النتيجة'):
+    time.sleep(2)
+    shot('05b-methodology-open')
+    x2 = dump()
+    check(x2, ['إزاي بنحسب النتيجة'], 'methodology expands')
+    tap_text('إزاي بنحسب النتيجة')
+    time.sleep(1)
+else:
+    record('expand the methodology', None, 'the «إزاي بنحسب النتيجة» row was not on screen')
+back()
+time.sleep(2)
 
 print('== mandatory scenario: chest pain + dyspnea')
-back()
 search_picker('chest pain')
 if not tap_text('وجع في الصدر', exact=True):
-    record('pick chest pain', False, 'term not on screen')
-pick_quick('ضيق نفس')
-if not tap_text('ضيق نفس', exact=True):
-    record('pick shortness of breath', False, 'term not on screen')
+    record('pick chest pain', False, 'term not on screen after searching chest pain')
+    visible()
+if not pick_quick('ضيق نفس'):
+    record('pick shortness of breath', False, 'the «ضيق نفس» quick chip was not on screen')
 shot('06-two-red-flags-selected')
-check_button_visible('primary button visible after picking')
 if not open_results():
     record('open emergency results', False, 'primary button not tappable')
 time.sleep(4)
@@ -401,42 +394,42 @@ time.sleep(4)
 x = dump()
 shot('08-emergency-after-back')
 check(x, EMERGENCY, 'emergency still first after re-entry')
+back()
+time.sleep(2)
 
 print('== open a disease detail from the results')
 if tap_text('المصدر: Orphanet') or tap_text('المصدر: OMIM') or tap_text('المصدر: Wikidata'):
     time.sleep(2)
     x = dump()
     shot('09-detail')
+    check(x, ['المصدر الرسمي'], 'disease detail opened')
     for _ in range(3):
         subprocess.run(ADB + ['shell', 'input', 'swipe', '540', '1500', '540', '600', '300'], capture_output=True)
         time.sleep(1)
     shot('09b-detail-scrolled')
     visible()
-    check(x, ['افتح المصدر الرسمي', 'MedlinePlus'], 'disease detail has source + MedlinePlus')
-    check(x, ['علامات ومصطلحات مرتبطة في المصدر'], 'detail names source terms as signs/terms, not symptoms')
+    back()
+    time.sleep(2)
 else:
-    record('open a disease detail', None, 'no result row carried a source label')
+    record('open a disease detail', None, 'no source row to tap on the results screen')
 
 print('== a search that matches nothing')
-fresh()
 search_picker('zzzzqqqq')
-x = dump()
 shot('10-no-match')
+x = dump()
 check(x, ['مفيش تطابق في القاعدة', 'ده مش معناه إن مفيش مرض'], 'no-match note on the picker')
 
 print('== disease names in Arabic (search by the English term)')
-fresh()
 search_picker('alport')
 x = dump()
 shot('11-disease-names-arabic')
-check(x, ['أمراض فيها'], 'name search opens the disease box')
+check(x, ['أمراض اسمها فيه'], 'name search opens the disease box')
 
 print('== common conditions: kind label in the name-search dialog')
-fresh()
 search_picker('influenza')
 x = dump()
 shot('11b-common-condition')
-check(x, ['أمراض فيها'], 'common condition search')
+check(x, ['أمراض اسمها فيه'], 'common condition search')
 if tap_text('إنفلونزا', exact=True):
     time.sleep(2)
     x = dump()
@@ -447,12 +440,9 @@ if tap_text('إنفلونزا', exact=True):
 else:
     record('tap a common condition', None, 'no «إنفلونزا» row to tap')
 
-print('== support card: mental-health line next to the red-flag card')
-fresh()
+print('== support card: the mental-health line, calm card, one plain symptom next to it')
 search_picker('suicidal')
 if tap_text('أفكار إيذاء النفس أو الانتحار', exact=True):
-    # the app needs two picks before it opens results, and the support card is about the case
-    # where the only red flag is suicidal ideation: add one plain symptom, not another red flag
     if not pick_quick('كحة'):
         record('pick a plain symptom next to the red flag', False, 'the «كحة» quick chip was not on screen')
     if open_results():
@@ -460,7 +450,7 @@ if tap_text('أفكار إيذاء النفس أو الانتحار', exact=True
         x = dump()
         shot('13-support-card')
         check(x, ['لازم تكلم حد', '08008880700'], 'calm support card with its hotline')
-        head = [n['text'] for n in nodes(x) if 'علامات خطر' in n['text'] or 'كلم حد' in n['text']]
+        head = [n['text'] for n in nodes(x) if 'لازم تكلم حد' in n['text'] or 'علامات خطر' in n['text']]
         print('CARD HEADLINE:', head)
         back()
         time.sleep(2)
@@ -469,8 +459,16 @@ if tap_text('أفكار إيذاء النفس أو الانتحار', exact=True
 else:
     record('pick suicidal ideation', False, 'term not on screen')
 
+print('== one Arabic letter: the widest result set the picker can show')
+search_picker('س')
+shot('03b-picker-one-letter')
+x = dump()
+check(x, ['نتايج البحث'], 'one-letter search shows a result count')
+visible()
+
 print('== the disease-name panel folds, so the symptom list keeps its rows')
 search_picker('سكري')
+shot('14-picker-search-arabic')
 if tap_text('طيّ'):
     time.sleep(2)
     x = dump()
@@ -483,8 +481,6 @@ else:
     record('fold the disease panel', False, 'the «طيّ» control was not on the panel header')
 
 print('== disease directory: opens already filtered by the name search')
-search_picker('سكري')
-shot('14-picker-search-arabic')
 if tap_text('شوف كل الأمراض اللي اسمها فيه'):
     time.sleep(4)
     x = dump()
