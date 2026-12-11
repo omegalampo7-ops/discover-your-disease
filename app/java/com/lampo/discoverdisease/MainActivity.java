@@ -49,6 +49,8 @@ public class MainActivity extends Activity {
     private static final String[] QUICK = {"سخونية", "كحة", "صداع", "وجع في البطن", "ترجيع", "إسهال",
             "دوخة", "تعب وإجهاد", "ضيق نفس", "وجع في المفاصل", "طفح جلدي", "رجفة"};
 
+    private EditText searchBox;
+
     private static long T0 = System.nanoTime();
 
     private static long ms(long t) { return (System.nanoTime() - t) / 1000000L; }
@@ -75,6 +77,24 @@ public class MainActivity extends Activity {
         store = Store.get(this);
         buildUi();
         log("buildUi done");
+        // Diagnostic path for the CI run: adb can not type Arabic, so the activity can be asked to put a
+        // prepared string into the same search box a person types into. Same widget, same TextWatcher,
+        // same search call — only the input method differs, and every keystroke logs compute/ui/count.
+        final String bench = getIntent() == null ? null : getIntent().getStringExtra("dydbench");
+        if (bench != null && bench.length() > 0) {
+            final String[] parts = bench.split(",");
+            final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+            h.postDelayed(new Runnable() {
+                int i = 0;
+                public void run() {
+                    if (i >= parts.length || searchBox == null) { log("dydbench done"); return; }
+                    log("dydbench set \"" + parts[i] + "\"");
+                    searchBox.setText(parts[i]);
+                    i++;
+                    h.postDelayed(this, 1500);
+                }
+            }, 6000);
+        }
         if (store.ready) { if (loading != null) loading.setVisibility(View.GONE); refresh(); log("first frame ready (index already loaded)"); maybeDisclaimer(); return; }
         new Thread(new Runnable() {
             public void run() {
@@ -205,6 +225,7 @@ public class MainActivity extends Activity {
         searchWrap.setPadding(swx, swy, swx, swy);
         searchWrap.addView(new Ui.Magnifier(this, Ui.TEXT2), new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
         EditText search = new EditText(this);
+        searchBox = search;
         search.setHint("دوّر بعرض أو باسم مرض: سخونية، كحة، إنفلونزا…");
         search.setTextSize(14);
         search.setSingleLine(true);
@@ -317,6 +338,16 @@ public class MainActivity extends Activity {
         android.widget.FrameLayout content = new android.widget.FrameLayout(this);
         content.addView(list, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         content.addView(loading, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // آخر صف في القائمة بيتقطع نصه على الحد، فبيبان كسطر رمادي مقطوع فوق قسم الأمراض
+        View listFade = new View(this);
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x00FFFFFF, 0xFFFFFFFF});
+        listFade.setBackground(gd);
+        android.widget.FrameLayout.LayoutParams fp = new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 18));
+        fp.gravity = Gravity.BOTTOM;
+        content.addView(listFade, fp);
 
         // خط فاصل رفيع فوق قسم الأمراض
         diseaseDivider = new View(this);
@@ -360,8 +391,8 @@ public class MainActivity extends Activity {
 
         adapter = new BaseAdapter() {
             public int getCount() { return shown.size(); }
-            public Object getItem(int i) { return shown.get(i); }
-            public long getItemId(int i) { return shown.get(i).id; }
+            public Object getItem(int i) { return i >= 0 && i < shown.size() ? shown.get(i) : null; }
+            public long getItemId(int i) { return i >= 0 && i < shown.size() ? shown.get(i).id : -1L; }
             public View getView(int i, View cv, ViewGroup parent) {
                 Row r;
                 if (cv != null && cv.getTag() instanceof Row) {
@@ -529,7 +560,8 @@ public class MainActivity extends Activity {
             }
         }
         if (adapter != null) adapter.notifyDataSetChanged();
-        if (list != null) list.setSelection(0);
+        // setSelection(0) على قائمة فاضية بينده getItemId(0) قبل ما العدد الجديد يتطبق → IndexOutOfBoundsException
+        if (list != null && !shown.isEmpty()) list.setSelection(0);
         showDiseaseMatches(dh, q);
         updatePicked();
     }
@@ -614,7 +646,7 @@ public class MainActivity extends Activity {
     }
 
     private static class Row {
-        LinearLayout root;
+        View root;
         TextView box, title, sub, cnt;
     }
 
@@ -626,9 +658,9 @@ public class MainActivity extends Activity {
         row.setBackground(Ui.round(Ui.CARD, Ui.LINE, 18, this));
         int q = Ui.dp(this, 12);
         row.setPadding(q, q, q, q);
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rp.setMargins(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 0));
-        row.setLayoutParams(rp);
+        // الهوامش جوه ListView بتضيع (ListView بيستبدل LayoutParams)، فالكارت كان لازق في حرف الشاشة
+        android.widget.FrameLayout wrap = new android.widget.FrameLayout(this);
+        wrap.setPadding(Ui.dp(this, 12), Ui.dp(this, 5), Ui.dp(this, 12), Ui.dp(this, 5));
         Ui.lift(row, 4);
 
         r.box = Ui.glyph(this, "", 15, 0xFFFFFFFF);
@@ -647,11 +679,15 @@ public class MainActivity extends Activity {
 
         r.cnt = Ui.text(this, "", 10, Ui.TEXT2, false);
         r.cnt.setGravity(Gravity.CENTER);
+        r.cnt.setSingleLine(true);
+        r.cnt.setIncludeFontPadding(false);
+        r.cnt.setMinWidth(Ui.dp(this, 46));
         r.cnt.setBackground(Ui.round(Ui.CHIP_BG, Ui.CHIP_BG, 10, this));
-        int cbx = Ui.dp(this, 8), cby = Ui.dp(this, 3);
+        int cbx = Ui.dp(this, 10), cby = Ui.dp(this, 4);
         r.cnt.setPadding(cbx, cby, cbx, cby);
         row.addView(r.cnt);
-        r.root = row;
+        wrap.addView(row, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        r.root = wrap;
         return r;
     }
 
