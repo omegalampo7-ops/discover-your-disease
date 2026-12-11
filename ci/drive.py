@@ -251,6 +251,15 @@ def visible(n=14):
     texts = [x['text'] for x in nodes(dump()) if x['text'].strip()]
     print('   on screen: %s' % texts[:n])
 
+def dyd_search_lines():
+    """أرقام البحث الحقيقية من اللوج بتاع الجهاز: كل ضغطة حرف بتسجل compute/ui/fromKey."""
+    out = subprocess.run(['adb', 'shell', 'logcat', '-d', '-s', 'DYD:I'], capture_output=True, text=True).stdout
+    rows = [l for l in out.splitlines() if 'search "' in l or 'refresh(' in l]
+    print('== search timing lines from the device log: %d' % len(rows))
+    for l in rows[-24:]:
+        print('   ' + l.split('DYD')[-1].strip())
+    return rows
+
 
 def back():
     subprocess.run(ADB + ['input', 'keyevent', 'KEYCODE_BACK'], capture_output=True)
@@ -395,6 +404,23 @@ if tap_text('أفكار إيذاء النفس أو الانتحار', exact=True
 else:
     record('pick suicidal ideation', False, 'term not on screen')
 
+print('== disease directory: type a name there and time the filtering')
+fresh()
+type_into_search('سكري')
+shot('14-picker-search-arabic')
+if tap_text('شوف كل الأمراض اللي اسمها فيه'):
+    time.sleep(3)
+    shot('15-directory-open')
+    type_into_search('انيميا')
+    x = dump()
+    shot('15b-directory-search')
+    check(x, ['نتايج البحث'], 'directory filters while typing')
+    if not find(x, 'نتايج البحث'):
+        visible()
+    back()
+else:
+    record('directory link opens', False, 'the «شوف كل الأمراض اللي اسمها فيه» link was not on the picker')
+
 print('== about screen')
 fresh()
 if tap_text('عن التطبيق'):
@@ -412,6 +438,7 @@ if tap_text('عن التطبيق'):
 else:
     record('open about', False, '«عن التطبيق» not tappable')
 
+dyd_search_lines()
 print('\nFAILURES:', FAILS if FAILS else 'none')
 print('SKIPPED :', SKIPS if SKIPS else 'none')
 sys.exit(1 if FAILS else 0)

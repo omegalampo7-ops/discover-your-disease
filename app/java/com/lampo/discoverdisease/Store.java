@@ -83,6 +83,10 @@ public class Store {
     private byte[] flags, dKind;
     private int[] kidStart, kidList;
     private String[] termNorm;      // نصوص البحث المطبّعة لكل عرض
+    private String[] termKey;       // الاسم المطبّع اللي بيترتب عليه البحث
+    private int[] alphaRank;        // ترتيب كل عرض في الترتيب الأبجدي الكامل (مرة واحدة)
+    private int[] alphaId;          // العكس: الرتبة → رقم العرض
+    private String[] disNorm;       // أسماء الأمراض المطبّعة للبحث بالاسم (مرة واحدة)
     private boolean textLoaded = false;
     public List<Cat> cats = new ArrayList<Cat>();
     public List<Term> redFlags = new ArrayList<Term>();
@@ -291,40 +295,130 @@ public class Store {
         return n != null && n.indexOf(nq) >= 0;
     }
 
-    /** كل الأعراض المطابقة، بترتيب العرض: الأكثر شيوعاً في المصدر الأول، واللي اسمه يبدأ بالبحث قبل اللي جواه. */
-    private List<Integer> hits(String q, int cat0) {
-        String nq = Core.norm(q == null ? "" : q);
-        if (nq.length() > 0) ensureNorm();
-        List<Integer> out = new ArrayList<Integer>();
-        if (termOrder == null) return out;
-        for (int i = 0; i < termOrder.length; i++) {
-            int id = termOrder[i];
-            if (matches(id, nq, cat0)) out.add(id);
-        }
-        if (nq.length() > 0 && out.size() > 1) {
-            final String fq = nq;
-            java.util.Collections.sort(out, new java.util.Comparator<Integer>() {
-                public int compare(Integer a, Integer b) {
-                    String na = termNorm == null ? "" : termNorm[a];
-                    String nb = termNorm == null ? "" : termNorm[b];
-                    boolean sa = na != null && na.startsWith(fq);
-                    boolean sb = nb != null && nb.startsWith(fq);
-                    if (sa != sb) return sa ? -1 : 1;
-                    if (ndis[a] != ndis[b]) return ndis[b] - ndis[a];
-                    return Core.compareNames(nameAr(a), nameAr(b));
+    public boolean keysReady() { return alphaRank != null; }
+
+    /**
+     * مرة واحدة في الخلفية: الاسم المطبّع لكل عرض + الترتيب الأبجدي الكامل.
+     * بعد كده ترتيب نتايج البحث بقى مقارنة أرقام (long) مش مقارنة نصوص في كل ضغطة حرف.
+     */
+    public synchronized void ensureKeys() {
+        if (alphaRank != null || bin == null || termOrder == null) return;
+        try {
+            ensureText();
+            final int n = nTerms + 1;
+            final String[] key = new String[n];
+            final boolean[] ar = new boolean[n];
+            for (int id = 1; id <= nTerms; id++) {
+                String t = nameAr0(id);
+                if (t == null) t = "";
+                key[id] = Core.norm(t);
+                ar[id] = Core.isArabic(t);
+            }
+            Integer[] ids = new Integer[nTerms];
+            for (int i = 0; i < nTerms; i++) ids[i] = i + 1;
+            java.util.Arrays.sort(ids, new java.util.Comparator<Integer>() {
+                public int compare(Integer x, Integer y) {
+                    if (ar[x] != ar[y]) return ar[x] ? -1 : 1;
+                    int c = key[x].compareTo(key[y]);
+                    if (c != 0) return c;
+                    return nameAr(x).compareToIgnoreCase(nameAr(y));
                 }
             });
+            int[] rank = new int[n];
+            int[] inv = new int[nTerms];
+            for (int i = 0; i < nTerms; i++) { rank[ids[i]] = i; inv[i] = ids[i]; }
+            alphaRank = rank; alphaId = inv; termKey = key;
+        } catch (Throwable t) { }
+    }
+
+    /** نتيجة بحث الأعراض كاملة: الأرقام مرتبة + العدد الإجمالي، محسوبة مرة واحدة. */
+    public static class Hit {
+        public int[] ids = new int[0];
+        public int total;
+    }
+
+    /** كل الأعراض المطابقة، بترتيب العرض: اللي اسمه يبدأ بالبحث الأول، وبعده الأكثر شيوعاً، وبعده أبجدياً. */
+    public Hit searchTerms(String q, int cat0) {
+        Hit h = new Hit();
+        if (termOrder == null) return h;
+        String nq = Core.norm(q == null ? "" : q);
+        if (nq.length() == 0) {
+            int[] buf = new int[termOrder.length];
+            int n = 0;
+            for (int i = 0; i < termOrder.length; i++) {
+                int id = termOrder[i];
+                if ((flags[id] & 1) == 0) continue;
+                if (cat0 > 0 && cat[id] != cat0) continue;
+                buf[n++] = id;
+            }
+            h.ids = java.util.Arrays.copyOf(buf, n);
+            h.total = n;
+            return h;
+        }
+        ensureNorm();
+        ensureKeys();
+        if (alphaRank == null) {
+            // احتياطي: نفس الترتيب القديم لو المفاتيح لسه ما اتبنتش
+            java.util.List<Integer> out = new java.util.ArrayList<Integer>();
+            for (int i = 0; i < termOrder.length; i++) {
+                int id = termOrder[i];
+                if (matches(id, nq, cat0)) out.add(id);
+            }
+            if (out.size() > 1) {
+                final String fq = nq;
+                java.util.Collections.sort(out, new java.util.Comparator<Integer>() {
+                    public int compare(Integer x, Integer y) {
+                        String na = termNorm == null ? "" : termNorm[x];
+                        String nb = termNorm == null ? "" : termNorm[y];
+                        boolean sa = na != null && na.startsWith(fq);
+                        boolean sb = nb != null && nb.startsWith(fq);
+                        if (sa != sb) return sa ? -1 : 1;
+                        if (ndis[x] != ndis[y]) return ndis[y] - ndis[x];
+                        return Core.compareNames(nameAr(x), nameAr(y));
+                    }
+                });
+            }
+            int[] ids = new int[out.size()];
+            for (int i = 0; i < ids.length; i++) ids[i] = out.get(i);
+            h.ids = ids;
+            h.total = ids.length;
+            return h;
+        }
+        long[] keys = new long[termOrder.length];
+        int n = 0;
+        for (int i = 0; i < termOrder.length; i++) {
+            int id = termOrder[i];
+            if (!matches(id, nq, cat0)) continue;
+            // نفس اختبار «اسمه يبدأ بالبحث» اللي المطابقة بتستخدمه بالحرف
+            String tn = termNorm == null ? "" : termNorm[id];
+            int prefix = (tn != null && tn.startsWith(nq)) ? 0 : 1;
+            int nd = ndis[id];
+            if (nd > 60000) nd = 60000;
+            keys[n++] = ((long) prefix << 56) | ((long) (60000 - nd) << 32) | (alphaRank[id] & 0xFFFFFFFFL);
+        }
+        h.total = n;
+        java.util.Arrays.sort(keys, 0, n);
+        int[] ids = new int[n];
+        for (int i = 0; i < n; i++) ids[i] = alphaId[(int) (keys[i] & 0xFFFFFFFFL)];
+        h.ids = ids;
+        return h;
+    }
+
+    /** صفحة من الأرقام المرتبة، بقت من غير أي إعادة حساب. */
+    public List<Term> termsFrom(int[] ids, int offset, int limit) {
+        List<Term> out = new ArrayList<Term>();
+        if (ids == null) return out;
+        int from = Math.max(0, offset);
+        for (int i = from; i < ids.length && out.size() < limit; i++) {
+            Term t = term(ids[i]);
+            if (t != null) out.add(t);
         }
         return out;
     }
 
     /** صفحة من الأعراض القابلة للاختيار. */
     public List<Term> page(String q, int cat0, int offset, int limit) {
-        List<Integer> all = hits(q, cat0);
-        List<Term> out = new ArrayList<Term>();
-        int from = Math.max(0, offset);
-        for (int i = from; i < all.size() && out.size() < limit; i++) out.add(term(all.get(i)));
-        return out;
+        return termsFrom(searchTerms(q, cat0).ids, offset, limit);
     }
 
     public List<Term> search(String q, int cat0, int limit) {
@@ -332,7 +426,7 @@ public class Store {
     }
 
     public int countMatches(String q, int cat0) {
-        return hits(q, cat0).size();
+        return searchTerms(q, cat0).total;
     }
 
     public int countWhere(int cat0) { return countMatches("", cat0); }
@@ -438,6 +532,24 @@ public class Store {
         disTextLoaded = true;
     }
 
+    /** أسماء الأمراض المطبّعة للبحث — بتتقري مرة واحدة بدل ما تتكوّن من جديد في كل ضغطة حرف. */
+    public synchronized void ensureDisNorm() {
+        if (disNorm != null || bin == null) return;
+        try {
+            ensureDisArrays();
+            byte[] blob = bin.loadBlob(Bin.S_DNORM);
+            String[] out = new String[nDis + 1];
+            for (int id = 1; id <= nDis; id++) {
+                int off = dNormOff[id];
+                if (off < 0 || off >= blob.length) { out[id] = ""; continue; }
+                int end = off;
+                while (end < blob.length && blob[end] != 0) end++;
+                out[id] = new String(blob, off, end - off, "UTF-8");
+            }
+            disNorm = out;
+        } catch (Throwable t) { }
+    }
+
     public Disease disease(int id) {
         if (id < 1 || id > nDis) return null;
         ensureDisArrays();
@@ -500,6 +612,7 @@ public class Store {
         if (allDis != null) return allDis;
         ensureDisArrays();
         ensureDiseaseText();
+        ensureDisNorm();
         List<Disease> out = new ArrayList<Disease>(order.length);
         for (int i = 0; i < order.length; i++) {
             Disease d = disease(order[i]);
@@ -532,6 +645,10 @@ public class Store {
     }
 
     private boolean matchesDisease(int id, String nq) {
+        if (disNorm != null) {
+            String v = disNorm[id];
+            return v != null && v.indexOf(nq) >= 0;
+        }
         try {
             byte[] blob = bin.loadBlob(Bin.S_DNORM);
             int off = dNormOff[id];

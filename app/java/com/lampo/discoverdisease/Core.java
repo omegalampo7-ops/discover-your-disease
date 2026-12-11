@@ -10,11 +10,35 @@ public final class Core {
     public static String norm(String s) {
         if (s == null) return "";
         s = s.toLowerCase();
-        s = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKD).replaceAll("\\p{M}", "");
+        s = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKD);
+        s = stripMarks(s);
         s = s.replace('\u0623', '\u0627').replace('\u0625', '\u0627').replace('\u0622', '\u0627')
              .replace('\u0629', '\u0647').replace('\u0649', '\u064a')
              .replace('\u0626', '\u064a').replace('\u0624', '\u0648');
         return s.trim();
+    }
+
+    /**
+     * بيشيل علامات التشكيل بعد NFKD من غير regex: نفس نتيجة replaceAll("\p{M}") بس أسرع بكتير،
+     * والبحث بيرتب آلاف الأسماء في كل ضغطة حرف.
+     */
+    public static String stripMarks(String s) {
+        if (s == null) return "";
+        int n = s.length();
+        boolean has = false;
+        for (int i = 0; i < n; i++) {
+            int t = Character.getType(s.charAt(i));
+            if (t == Character.NON_SPACING_MARK || t == Character.COMBINING_SPACING_MARK || t == Character.ENCLOSING_MARK) { has = true; break; }
+        }
+        if (!has) return s;
+        StringBuilder b = new StringBuilder(n);
+        for (int i = 0; i < n; i++) {
+            char c = s.charAt(i);
+            int t = Character.getType(c);
+            if (t == Character.NON_SPACING_MARK || t == Character.COMBINING_SPACING_MARK || t == Character.ENCLOSING_MARK) continue;
+            b.append(c);
+        }
+        return b.toString();
     }
 
     /** Inverse-document-frequency weight of a chosen symptom: rarer symptoms count for more. */

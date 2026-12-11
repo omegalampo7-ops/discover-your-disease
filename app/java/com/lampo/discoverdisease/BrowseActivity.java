@@ -39,6 +39,19 @@ public class BrowseActivity extends Activity {
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable task = new Runnable() { public void run() { apply(); } };
 
+    private final java.util.concurrent.ExecutorService worker = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private volatile int gen = 0;
+    private volatile long keyAt = 0;
+
+    private static void log(String what) {
+        android.util.Log.i("DYD", what);
+    }
+
+    @Override protected void onDestroy() {
+        try { worker.shutdownNow(); } catch (Throwable t) { }
+        super.onDestroy();
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.rtl(getWindow().getDecorView());
@@ -49,6 +62,7 @@ public class BrowseActivity extends Activity {
             public void run() {
                 try { store.load(); } catch (Exception e) { }
                 try { store.allDiseases(); } catch (Throwable t) { }
+                try { store.ensureKeys(); } catch (Throwable t) { }
                 runOnUiThread(new Runnable() {
                     public void run() {
                         ready = true;
@@ -119,6 +133,7 @@ public class BrowseActivity extends Activity {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             public void onTextChanged(CharSequence s, int a, int b, int c) {
                 query = s.toString();
+                keyAt = System.nanoTime();
                 handler.removeCallbacks(task);
                 handler.postDelayed(task, 220);
             }
@@ -216,19 +231,40 @@ public class BrowseActivity extends Activity {
         r.sub.setText(Ui.arNum(d.n) + " عرض موثّق");
     }
 
+    /** الفلترة كلها في الخلفية؛ الواجهة بتستلم نتيجة جاهزة بس، وأي نتيجة قديمة بتترمي. */
     private void apply() {
         if (!ready) return;
-        shown.clear();
-        shown.addAll(store.filterAll(query, 0));
-        if (query.trim().isEmpty()) {
-            note.setText("كل الأمراض: " + Ui.arNum(shown.size()) + " — مرتبة أبجدياً بالاسم العربي، واللي مالوش اسم عربي بالترتيب الإنجليزي.");
-        } else if (shown.isEmpty()) {
-            note.setText("مفيش مرض بالاسم ده في القاعدة. جرّب كلمة أقصر، أو دوّر بعرض من الشاشة الرئيسية.");
-        } else {
-            note.setText("نتايج البحث: " + Ui.arNum(shown.size()) + " مرض");
-        }
-        adapter.notifyDataSetChanged();
-        list.setSelection(0);
+        final int g = ++gen;
+        final String q = query == null ? "" : query;
+        final long t0 = System.nanoTime();
+        worker.execute(new Runnable() {
+            public void run() {
+                final List<Store.Disease> hits;
+                try { hits = store.filterAll(q, 0); } catch (Throwable t) { return; }
+                final long compute = System.nanoTime() - t0;
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (g != gen) return;
+                        long tu = System.nanoTime();
+                        shown.clear();
+                        shown.addAll(hits);
+                        if (q.trim().isEmpty()) {
+                            note.setText("كل الأمراض: " + Ui.arNum(shown.size()) + " — مرتبة أبجدياً بالاسم العربي، واللي مالوش اسم عربي بالترتيب الإنجليزي.");
+                        } else if (shown.isEmpty()) {
+                            note.setText("مفيش مرض بالاسم ده في القاعدة. جرّب كلمة أقصر، أو دوّر بعرض من الشاشة الرئيسية.");
+                        } else {
+                            note.setText("نتايج البحث: " + Ui.arNum(shown.size()) + " مرض");
+                        }
+                        adapter.notifyDataSetChanged();
+                        list.setSelection(0);
+                        long ui = System.nanoTime() - tu;
+                        long fromKey = keyAt > 0 ? (System.nanoTime() - keyAt) / 1000000L : -1;
+                        log("dir search \"" + q + "\" total=" + hits.size() + " compute=" + (compute / 1000000L)
+                                + " ms ui=" + (ui / 1000000L) + " ms fromKey=" + fromKey + " ms");
+                    }
+                });
+            }
+        });
     }
 
     private void open(Store.Disease d) {

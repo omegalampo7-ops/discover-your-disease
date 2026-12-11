@@ -57,6 +57,11 @@ public class MainActivity extends Activity {
         android.util.Log.i("DYD", what + "  (+" + ms(T0) + " ms since onCreate)");
     }
 
+    @Override protected void onDestroy() {
+        try { searchWorker.shutdownNow(); } catch (Throwable t) { }
+        super.onDestroy();
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         T0 = System.nanoTime();
@@ -97,6 +102,9 @@ public class MainActivity extends Activity {
                     t4 = System.nanoTime();
                     store.ensureNorm();
                     log("ensureNorm " + ms(t4) + " ms");
+                    t4 = System.nanoTime();
+                    store.ensureKeys();
+                    log("ensureKeys " + ms(t4) + " ms (search sort keys ready)");
                     t4 = System.nanoTime();
                     store.ensureHeavy();
                     log("ensureHeavy " + ms(t4) + " ms");
@@ -243,6 +251,7 @@ public class MainActivity extends Activity {
             public void onTextChanged(CharSequence s, int a, int b, int c) {
                 query = s.toString();
                 searchHandler.removeCallbacks(searchTask);
+                searchStart = System.nanoTime();
                 searchHandler.postDelayed(searchTask, 250);
             }
             public void afterTextChanged(Editable s) { }
@@ -461,30 +470,67 @@ public class MainActivity extends Activity {
     private int shownTotal = 0;
     private boolean loadingPage = false;
 
-    private void refresh() {
-        long t = System.nanoTime();
-        refresh0();
-        log("refresh(" + (query == null ? "" : query.length()) + " chars, cat " + cat + ") took " + ms(t) + " ms, rows " + shown.size() + "/" + shownTotal);
-    }
+    private final java.util.concurrent.ExecutorService searchWorker = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private volatile int searchGen = 0;
+    private volatile long searchStart = 0;
 
+    private void refresh() { refresh0(); }
+
+    /**
+     * البحث كله بيتحسب على خيط واحد في الخلفية — مفيش أي فلترة أو ترتيب على خيط الواجهة.
+     * كل حرف بيزوّد رقم جيل، وأي نتيجة قديمة بتوصل بعد ما المستخدم كتب حرف جديد بتترمي.
+     */
     private void refresh0() {
         if (!store.ready) return;
+        final int gen = ++searchGen;
+        final String q = query == null ? "" : query;
+        final int c0 = cat;
+        final long t0 = System.nanoTime();
+        searchWorker.execute(new Runnable() {
+            public void run() {
+                final Store.Hit h;
+                final List<Store.Term> rows;
+                final List<Store.Disease> dh;
+                try {
+                    h = store.searchTerms(q, c0);
+                    rows = store.termsFrom(h.ids, 0, PAGE);
+                    dh = store.searchDiseases(q, 3);
+                } catch (Throwable t) { return; }
+                final long compute = System.nanoTime() - t0;
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (gen != searchGen) return;
+                        long tu = System.nanoTime();
+                        applySearch(rows, h.total, dh, q);
+                        long ui = System.nanoTime() - tu;
+                        long fromKey = searchStart > 0 ? (System.nanoTime() - searchStart) / 1000000L : -1;
+                        log("search \"" + q + "\" " + q.length() + " chars cat " + c0 + " total=" + h.total
+                                + " compute=" + (compute / 1000000L) + " ms ui=" + (ui / 1000000L)
+                                + " ms fromKey=" + fromKey + " ms");
+                    }
+                });
+            }
+        });
+    }
+
+    /** كل اللي بيلمس الواجهة: بيعرض نتيجة جاهزة، من غير أي حساب. */
+    private void applySearch(List<Store.Term> rows, int total, List<Store.Disease> dh, String q) {
         if (loading != null) loading.setVisibility(View.GONE);
         fillCats();
         fillQuick();
-        shown = store.page(query, cat, 0, PAGE);
-        shownTotal = store.countMatches(query, cat);
+        shown = new ArrayList<Store.Term>(rows);
+        shownTotal = total;
         if (listNote != null) {
-            if (!query.isEmpty() && shownTotal == 0) {
+            if (!q.isEmpty() && shownTotal == 0) {
                 listNote.setText("مفيش تطابق في القاعدة. ده مش معناه إن مفيش مرض — جرّب كلمة تانية أو راجع دكتور.");
             } else {
-                listNote.setText(query.isEmpty() ? ("كل الأعراض: " + Ui.arNum(shownTotal) + " عرض — استخدم البحث للوصول السريع")
+                listNote.setText(q.isEmpty() ? ("كل الأعراض: " + Ui.arNum(shownTotal) + " عرض — استخدم البحث للوصول السريع")
                         : ("نتايج البحث: " + Ui.arNum(shownTotal) + " عرض"));
             }
         }
         if (adapter != null) adapter.notifyDataSetChanged();
         if (list != null) list.setSelection(0);
-        fillDiseaseMatches();
+        showDiseaseMatches(dh, q);
         updatePicked();
     }
 
@@ -519,14 +565,12 @@ public class MainActivity extends Activity {
         if (diseaseDivider != null) diseaseDivider.setVisibility(show ? View.VISIBLE : View.GONE);
     }
 
-    /** الأمراض اللي اسمها فيه اللي كتبته — تحت قائمة الأعراض، مش فوقها. */
-    private void fillDiseaseMatches() {
+    /** الأمراض اللي اسمها فيه اللي كتبته — تحت قائمة الأعراض، مش فوقها. بترسم نتيجة محسوبة في الخلفية. */
+    private void showDiseaseMatches(List<Store.Disease> hits, String query0) {
         if (diseaseBox == null) return;
         diseaseBox.removeAllViews();
-        String q = query == null ? "" : query.trim();
-        if (q.length() < 2 || store.meta.isEmpty()) { showDiseaseBox(false); return; }
-        final java.util.List<Store.Disease> hits = store.searchDiseases(q, 3);
-        if (hits.isEmpty()) { showDiseaseBox(false); return; }
+        final String q = query0 == null ? "" : query0.trim();
+        if (q.length() < 2 || store.meta.isEmpty() || hits == null || hits.isEmpty()) { showDiseaseBox(false); return; }
         diseaseBox.addView(Ui.text(this, "أمراض اسمها فيه \"" + q + "\" — من دليل الأمراض", 12, Ui.TEXT2, true));
         for (final Store.Disease d : hits) {
             LinearLayout row = new LinearLayout(this);
@@ -547,7 +591,7 @@ public class MainActivity extends Activity {
         all.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 Intent it = new Intent(MainActivity.this, BrowseActivity.class);
-                it.putExtra(BrowseActivity.EXTRA_QUERY, query == null ? "" : query.trim());
+                it.putExtra(BrowseActivity.EXTRA_QUERY, q);
                 startActivity(it);
             }
         });
