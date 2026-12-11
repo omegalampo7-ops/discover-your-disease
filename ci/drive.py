@@ -424,6 +424,11 @@ print('== support card: mental-health line next to the red-flag card')
 fresh()
 type_into_search('suicidal')
 if tap_text('أفكار إيذاء النفس أو الانتحار', exact=True):
+    # the app needs two picks before it opens results, and the support card is about the case
+    # where the only red flag is suicidal ideation: add one plain symptom, not another red flag
+    type_into_search('cough')
+    if not tap_text('كحة', exact=True):
+        record('pick a plain symptom next to the red flag', False, '«كحة» not on screen after searching cough')
     if open_results():
         time.sleep(4)
         x = dump()
