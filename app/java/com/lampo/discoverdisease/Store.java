@@ -21,13 +21,18 @@ public class Store {
         public String hp, en, ar, syn;
         public int cat, ndis, parent;
         public boolean selectable;
-        public String label() { return ar == null || ar.isEmpty() ? en : ar; }
+        public String label() {
+            if (ar == null || ar.trim().isEmpty()) return en;
+            if (Core.arabicNameTooShort(ar)) return en;      // عرض عربي مفهوم جواه رقم بيفضل عربي
+            return ar;
+        }
 
         /** الاسم الإنجليزي تحت العربي — بيتخفي لو مكرر أو فيه حروف عربية. */
         public String enSub() {
             if (en == null || en.trim().isEmpty()) return "";
             if (Core.isArabic(en)) return "";
             if (ar != null && !ar.trim().isEmpty() && ar.trim().equalsIgnoreCase(en.trim())) return "";
+            if (Core.arabicNameTooShort(ar)) return "";
             return en;
         }
     }
@@ -40,7 +45,12 @@ public class Store {
     public static class Disease {
         public int id, n, kind;
         public String en, ar, src, ext;
-        public String label() { return ar == null || ar.isEmpty() ? en : ar; }
+        /** الاسم اللي بيتعرض: العربي لو نضيف، وإلا الإنجليزي (العربي المكسور مش بيتعرض كعنوان). */
+        public String label() {
+            if (ar == null || ar.trim().isEmpty()) return en;
+            if (Core.arabicNameDirty(ar)) return en;
+            return ar;
+        }
         public boolean common() { return kind == 1; }
         public String kindLabel() { return kind == 1 ? "حالة شائعة" : "نوع نادر"; }
 
@@ -49,6 +59,7 @@ public class Store {
             if (en == null || en.trim().isEmpty()) return "";
             if (Core.isArabic(en)) return "";
             if (ar != null && !ar.trim().isEmpty() && ar.trim().equalsIgnoreCase(en.trim())) return "";
+            if (Core.arabicNameDirty(ar)) return "";      // العنوان بقى إنجليزي، فمفيش سطر تاني
             return en;
         }
 
@@ -591,6 +602,14 @@ public class Store {
         } catch (Throwable t) { }
         if (d.en == null) d.en = "";
         return d;
+    }
+
+    /** عدد العلامات/المصطلحات اللي المصدر بيسجلها للمرض. */
+    public int diseaseTermCount(int did) {
+        if (did < 1 || did > nDis) return 0;
+        ensureDisArrays();
+        if (dStart == null || did + 1 >= dStart.length) return 0;
+        return Math.max(0, dStart[did + 1] - dStart[did]);
     }
 
     /** أعراض المرض من المصدر، الأعلى تكراراً الأول: {termId, freq, nameAr}. */

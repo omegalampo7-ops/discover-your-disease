@@ -95,7 +95,12 @@ public class DiseaseActivity extends Activity {
         name.setPadding(0, Ui.dp(this, 8), 0, 0);
         head.addView(name);
         if (!d.enSub().isEmpty()) head.addView(Ui.text(this, d.enSub(), 13, 0xFFCDE7E6, false));
-        head.addView(Ui.text(this, "المصدر مسجّل فيه " + Ui.arNum(d.n) + " علامة ومصطلح مرتبط بالمرض", 12, 0xFFCFE9E6, false));
+        // العدد ده عدد العلامات اللي المصدر بيسجلها للمرض (نفس اللي تحت في القايمة)،
+        // ولما يبقى صفر مفيش جملة أصلاً — «٠» لوحدها في نص عربي بتتقري نقطة.
+        final int nTerms = store.diseaseTermCount(did);
+        if (nTerms > 0) {
+            head.addView(Ui.text(this, "المصدر مسجّل فيه " + Ui.arNum(nTerms) + " علامة ومصطلح مرتبط بالمرض", 12, 0xFFCFE9E6, false));
+        }
         root.addView(head);
 
         ScrollView sc = new ScrollView(this);
@@ -131,7 +136,7 @@ public class DiseaseActivity extends Activity {
         boolean anyFreq = false;
         for (int i = 0; i < cap; i++) if (rows.get(i)[1] >= 0) anyFreq = true;
         for (int i = 0; i < cap; i++) addSymptom(other, store.nameAr(rows.get(i)[0]), rows.get(i)[1], false, anyFreq);
-        int rest = d.n - mt.length - cap;
+        int rest = nTerms - mt.length - cap;
         if (rest > 0) other.addView(Ui.text(this, "و" + Ui.arNum(rest) + " علامة/مصطلح تاني مسجل في المصدر — افتح المصدر تحت تشوفهم كلهم.", 12, Ui.TEXT2, false));
         if (anyFreq) other.addView(Ui.text(this, "التكرار ده زي ما المصدر بيقوله، ومش معناه احتمال إصابتك.", 12, Ui.TEXT2, false));
         else other.addView(Ui.text(this, "المصدر ده مش بيحدد نسبة تكرار العلامات، فمذكورة من غير نسبة.", 12, Ui.TEXT2, false));

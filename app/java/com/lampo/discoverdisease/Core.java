@@ -71,6 +71,40 @@ public final class Core {
         return idA - idB;
     }
 
+    /**
+     * الاسم العربي المكسور: فيه حروف لاتينية أو أرقام، أو الجزء العربي فيه أقل من ٣ حروف.
+     * الأسماء دي بتتعرض بالإنجليزي بدل ما العربي المكسور يبقى عنوان.
+     */
+    public static boolean arabicNameDirty(String ar) {
+        if (ar == null) return false;
+        String v = ar.trim();
+        if (v.isEmpty()) return false;
+        int arLetters = 0;
+        for (int i = 0; i < v.length(); i++) {
+            char c = v.charAt(i);
+            if (c >= 0x0600 && c <= 0x06FF) { if (Character.isLetter(c)) arLetters++; continue; }
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) return true;
+            if (c >= '0' && c <= '9') return true;
+        }
+        return arLetters < 3;
+    }
+
+    /**
+     * الاسم العربي اللي مبقى اسم عربي أصلاً (أقل من ٣ حروف عربية) — زي «TSC2».
+     * ده اللي بيتشال في الأعراض كمان؛ لكن عرض عربي مفهوم جواه رقم أو رمز لاتيني بيفضل عربي.
+     */
+    public static boolean arabicNameTooShort(String ar) {
+        if (ar == null) return false;
+        String v = ar.trim();
+        if (v.isEmpty()) return false;
+        int arLetters = 0;
+        for (int i = 0; i < v.length(); i++) {
+            char c = v.charAt(i);
+            if (c >= 0x0600 && c <= 0x06FF && Character.isLetter(c)) arLetters++;
+        }
+        return arLetters < 3;
+    }
+
     /** True when the text contains Arabic letters (the app is Arabic-first, so those names come first). */
     public static boolean isArabic(String s) {
         if (s == null) return false;

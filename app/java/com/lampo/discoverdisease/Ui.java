@@ -257,6 +257,18 @@ public class Ui {
 
     public static String arNum(int n) { return arNum(Integer.toString(n)); }
 
+    /** تحويل أي أرقام جوه نص لأرقام عربية-هندية من غير فاصل آلاف (أرقام التليفون والتواريخ). */
+    public static String digitsIn(String s) {
+        if (s == null) return "";
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch >= '0' && ch <= '9') b.append((char) ('\u0660' + (ch - '0')));
+            else b.append(ch);
+        }
+        return b.toString();
+    }
+
     /** تحويل الأرقام لسنة/يوم من غير فاصل آلاف (التواريخ مش أعداد) */
     public static String digits(int n) {
         String v = Integer.toString(n);

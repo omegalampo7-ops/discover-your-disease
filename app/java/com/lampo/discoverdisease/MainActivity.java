@@ -821,7 +821,9 @@ public class MainActivity extends Activity {
             }
         }
         int n = picked.size();
-        countText.setText(n < 2 ? "اختار عرضين على الأقل (مختار " + Ui.arNum(n) + ")" : "مختار " + Ui.arNum(n) + " عرض — جاهز");
+        if (n == 0) countText.setText("اختار عرضين على الأقل");
+        else if (n == 1) countText.setText("(اخترت عرض واحد من ٢)");
+        else countText.setText("جاهز — اخترت " + Ui.arNum(n) + " أعراض");
         goButton.setBackground(Ui.round(n >= 2 ? Ui.PRIMARY : 0xFFCBDDE0, 0, 24, this));
         goButton.setTextColor(n >= 2 ? 0xFFFFFFFF : 0xFF7C8F93);
     }

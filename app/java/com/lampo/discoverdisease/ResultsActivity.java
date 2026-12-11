@@ -119,7 +119,8 @@ public class ResultsActivity extends Activity {
             boolean hasOther = redIds.size() > (hasSuicide ? 1 : 0);
             boolean supportOnly = hasSuicide && !hasOther;
             StringBuilder sb = new StringBuilder();
-            for (String s : redLines) sb.append(s).append("\n");
+            // رقم واحد في الشاشة الواحدة بشكل واحد: أي أرقام جوه نص المصدر تتحول عربي-هندي
+            for (String s : redLines) sb.append(Ui.digitsIn(s)).append("\n");
             LinearLayout card = Ui.card(this);
             if (supportOnly) {
                 card.setBackground(Ui.round(0xFFEAF6F5, Ui.PRIMARY, 14, this));
