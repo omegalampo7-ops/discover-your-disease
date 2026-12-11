@@ -182,9 +182,10 @@ def search_picker(text, timeout=45):
     """
     subprocess.run(['adb', 'shell', 'am', 'force-stop', PKG], capture_output=True)
     time.sleep(1)
-    # adb re-splits on the device shell: a space in an extra has to travel as %s
-    extra = text.replace(' ', '%s')
-    subprocess.run(['adb', 'shell', 'am', 'start', '-n', PKG + '/.MainActivity', '--es', 'dydbench', extra], capture_output=True)
+    # one quoted shell string: adb re-splits its arguments on the device shell, so an extra
+    # with a space in it arrives truncated otherwise
+    cmd = "am start -n %s/.MainActivity --es dydbench '%s'" % (PKG, text.replace("'", ""))
+    subprocess.run(['adb', 'shell', cmd], capture_output=True)
     end = time.time() + timeout
     while time.time() < end:
         for n in nodes(dump()):
@@ -361,7 +362,7 @@ if tap_text('إزاي بنحسب النتيجة'):
     time.sleep(2)
     shot('05b-methodology-open')
     x2 = dump()
-    check(x2, ['إزاي بنحسب النتيجة'], 'methodology expands')
+    check(x2, ['إخفاء الشرح'], 'methodology expands')
     tap_text('إزاي بنحسب النتيجة')
     time.sleep(1)
 else:
@@ -398,7 +399,7 @@ back()
 time.sleep(2)
 
 print('== open a disease detail from the results')
-if tap_text('المصدر: Orphanet') or tap_text('المصدر: OMIM') or tap_text('المصدر: Wikidata'):
+if tap_text('التفاصيل والمصدر'):
     time.sleep(2)
     x = dump()
     shot('09-detail')
@@ -411,7 +412,7 @@ if tap_text('المصدر: Orphanet') or tap_text('المصدر: OMIM') or tap_t
     back()
     time.sleep(2)
 else:
-    record('open a disease detail', None, 'no source row to tap on the results screen')
+    record('open a disease detail', None, 'no «التفاصيل والمصدر» row on the results screen')
 
 print('== a search that matches nothing')
 search_picker('zzzzqqqq')
@@ -480,17 +481,26 @@ if tap_text('طيّ'):
 else:
     record('fold the disease panel', False, 'the «طيّ» control was not on the panel header')
 
-print('== disease directory: opens already filtered by the name search')
-if tap_text('شوف كل الأمراض اللي اسمها فيه'):
-    time.sleep(4)
+print('== disease directory: every disease, its real English name, «نوع نادر»')
+fresh()
+if tap_text('دليل الأمراض'):
+    time.sleep(5)
     x = dump()
-    shot('15-directory-search')
-    check(x, ['نتايج البحث', 'دوّر باسم المرض'], 'directory opens filtered by the query')
+    shot('15-directory')
+    check(x, ['دوّر باسم المرض', 'نتايج البحث'], 'directory opened with its count')
     visible()
+    if tap_text('التفاصيل والمصدر'):
+        time.sleep(3)
+        x = dump()
+        shot('15b-directory-detail')
+        check(x, ['المصدر الرسمي', 'MedlinePlus'], 'a disease opened from the directory')
+        visible()
+        back()
+        time.sleep(2)
     back()
     time.sleep(2)
 else:
-    record('directory link opens', False, 'the «شوف كل الأمراض اللي اسمها فيه» link was not on the picker')
+    record('directory link opens', False, 'the «دليل الأمراض» row was not on the picker')
 
 print('== about screen')
 fresh()
@@ -529,7 +539,7 @@ subprocess.run(['adb', 'shell', 'am', 'start', '-n', PKG + '/.MainActivity', '--
 time.sleep(6 + 2 * len(QUERIES.split(',')) + 6)
 shot('16-search-bench')
 x = dump()
-check(x, ['نتايج البحث'], 'benchmark left the picker on a result screen')
+check(x, ['مفيش تطابق', 'نتايج البحث'], 'benchmark left the picker on a result screen')
 visible()
 dyd_search_lines()
 print('\nFAILURES:' , FAILS if FAILS else 'none')
