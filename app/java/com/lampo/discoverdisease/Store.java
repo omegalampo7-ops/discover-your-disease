@@ -518,9 +518,28 @@ public class Store {
         }
         java.util.Collections.sort(all, new java.util.Comparator<Res>() {
             public int compare(Res a, Res b) {
-                return Core.compareNames(a.d.label(), b.d.label());
+                // الحالات الشائعة الأول: اللي عنده سخونية لازم يشوف الإنفلونزا قبل استسقاء الرئة في المرتفعات
+                boolean ca = a.d.common(), cb = b.d.common();
+                if (ca != cb) return ca ? -1 : 1;
+                int c = Core.compareNames(a.d.label(), b.d.label());
+                if (c != 0) return c;
+                // نفس الاسم من مصدرين: Orphanet قبل OMIM، عشان الدمج ياخد مصدر ثابت
+                boolean oa = "ORPHA".equals(a.d.src), ob = "ORPHA".equals(b.d.src);
+                if (oa != ob) return oa ? -1 : 1;
+                return 0;
             }
         });
+        // نفس المرض ممكن يوصل من مصدرين (Orphanet و OMIM) — صف واحد بس للمستخدم
+        List<Res> uniq = new ArrayList<Res>(all.size());
+        java.util.HashSet<String> seenNames = new java.util.HashSet<String>();
+        for (Res r : all) {
+            String key = Core.norm(r.d.label());
+            if (key.length() == 0) key = Core.norm(r.d.en);
+            if (!seenNames.add(key)) continue;
+            uniq.add(r);
+        }
+        all = uniq;
+        lastTotal = all.size();
         int keep = Math.min(all.size(), 300);
         return new ArrayList<Res>(all.subList(0, keep));
     }
