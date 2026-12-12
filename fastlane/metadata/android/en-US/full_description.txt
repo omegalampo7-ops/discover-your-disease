@@ -1,0 +1,21 @@
+Discover Your Disease is an offline educational reference: pick the symptoms you have and see scientifically documented diseases that list them, ranked by how well they match, each with its official source link.
+
+It does not diagnose. No percentages, no probability that you have a disease, no drug dosages and no treatment advice. Any treatment decision belongs with a doctor.
+
+If you have red-flag symptoms — chest pain, severe shortness of breath, signs of a stroke — call an ambulance. This app is not a substitute for a doctor or emergency services.
+
+What is inside:
+- 12,937 documented conditions, including 12,867 rare/genetic diseases documented by the Human Phenotype Ontology and 70 common conditions.
+- More than 11,500 symptoms in the picker, grouped by body system, searchable in Arabic and English.
+- 268,029 symptom-disease links. Open any disease to see its symptoms and its source.
+- 67 symptoms have no official Arabic name in the sources, so they are shown in English with a clear note.
+
+Not every disease in the world: the index holds conditions whose symptoms are documented. Many common conditions are deliberately missing (high blood pressure, obesity — they are found by measurement, not by a symptom). If your symptom is not there, the app tells you to see a doctor.
+
+Privacy: the app requests no internet permission and no other permission. No ads, no accounts, no tracking, nothing leaves the device. The whole index ships inside the APK, so it works anywhere without a connection.
+
+Sources: Human Phenotype Ontology (HPO, under their license), Orphanet (CC BY 4.0), Wikidata (CC0), MedlinePlus (links only), and U.S. government public-domain pages (CDC, NIDDK/NIH, NHLBI/NIH, NIAMS/NIH, NEI/NIH). All are listed in the app's About screen with license details and citations.
+
+Mental health: if you have thoughts of self-harm or suicide, the app shows a calm "talk to someone" card with Egypt's mental-health support line 16328, and 08008880700 below it.
+
+Completely free: no payments, no donations, no sign-up.

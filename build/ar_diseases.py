@@ -8,7 +8,8 @@ Wikidata queries used (run with curl, saved to /tmp/wd_omim.json, /tmp/wd_orph.j
 """
 import json, re, sqlite3, sys, unicodedata
 
-DB = sys.argv[1] if len(sys.argv) > 1 else '/tmp/build/assets/disease.db'
+import os
+DB = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('DYD_DB','/tmp/build/assets/disease.db')
 
 
 def norm(s):
@@ -39,8 +40,8 @@ def load(path, key):
     return out
 
 
-omim = load('/tmp/wd_omim.json', 'omim')
-orph = load('/tmp/wd_orph.json', 'orph')
+omim = load(os.environ.get('DYD_WD_OMIM','/tmp/wd_omim.json'), 'omim')
+orph = load(os.environ.get('DYD_WD_ORPH','/tmp/wd_orph.json'), 'orph')
 print('wikidata arabic labels: OMIM %d, Orphanet %d' % (len(omim), len(orph)))
 
 con = sqlite3.connect(DB)

@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 import json, sqlite3, re, shutil, gzip, os, sys
-sys.path.insert(0,'/tmp/build')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common
 
-DB='/tmp/build/assets/disease.db'
-BK='/tmp/build/assets/disease.db.precommon'
+DB=os.environ.get('DYD_DB','/tmp/build/assets/disease.db')
+BK=DB+'.precommon'
 if not os.path.exists(BK): shutil.copy2(DB, BK)
 shutil.copy2(BK, DB)
 c=sqlite3.connect(DB)
@@ -22,7 +22,7 @@ EXCL=set([(q,l) for q,l in [
  ('Q47790','risus sardonicus'),('Q36956','lagophthalmos'),('Q131755','aphasia'),
  ('Q29496','angina pectoris')]])
 
-wd=json.load(open('/tmp/wd_key.json'))
+wd=json.load(open(os.environ.get('DYD_WDKEY','/tmp/wd_key.json')))
 dis_en=set(r[0].lower() for r in c.execute('select en from dis'))
 idx={}
 for tid,(_,en,ar,syn,cat,ndis,sel) in terms.items():
@@ -307,8 +307,8 @@ meta={'n_dis':str(n_dis),'n_dis_enabled':str(n_dis),'n_ann':str(n_ann),'n_dis_co
 for k,v in meta.items():
     c.execute('insert into meta(key,value) values(?,?) on conflict(key) do update set value=excluded.value',(k,v))
 c.commit(); c.execute('VACUUM'); c.close()
-with open(DB,'rb') as f, gzip.open('/tmp/build/assets/disease.db.gz','wb',6) as g: g.write(f.read())
-json.dump(rows, open('/tmp/build/common_catalogue.json','w'), ensure_ascii=False, indent=1)
+with open(DB,'rb') as f, gzip.open(os.environ.get('DYD_DBGZ','/tmp/build/assets/disease.db.gz'),'wb',6) as g: g.write(f.read())
+json.dump(rows, open(os.environ.get('DYD_CAT','/tmp/build/common_catalogue.json'),'w'), ensure_ascii=False, indent=1)
 print('conditions', len(rows), 'dis total', n_dis, 'ann total', n_ann)
-print('db bytes', os.path.getsize(DB), 'gz bytes', os.path.getsize('/tmp/build/assets/disease.db.gz'))
+print('db bytes', os.path.getsize(DB))
 print('unmapped labels', len(unmapped))

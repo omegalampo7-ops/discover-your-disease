@@ -1,7 +1,8 @@
 import re, json, sqlite3, collections, os, sys, datetime
 
-D = '/downloads/'
-OUT = '/tmp/build/assets/disease.db'
+D = os.environ.get('DYD_DATA', '/downloads/')
+if not D.endswith('/'): D += '/'
+OUT = os.environ.get('DYD_DB', '/tmp/build/assets/disease.db')
 NO_OMIM = '--no-omim' in sys.argv
 
 # ---------------- ontology
@@ -186,13 +187,14 @@ RED = [
     ('HP:0001250', 'تشنجات', 'أول تشنج أو تشنج طويل محتاج إسعاف.'),
     ('HP:0000961', 'زرقة في الجلد أو الشفايف', 'نقص أكسجين محتمل.'),
     ('HP:0031179', 'تيبس في الرقبة', 'مع حرارة ممكن يكون التهاب سحايا.'),
-    ('HP:0031589', 'أفكار إيذاء النفس', 'كلم حد فوراً واطلب مساعدة. في مصر: 08008880700.'),
+    ('HP:0031589', 'أفكار إيذاء النفس', 'كلم حد فوراً واطلب مساعدة. في مصر: 16328 أو 08008880700.'),
 ]
 
 # ---------------- wikidata arabic names
 wd_omim, wd_orph = {}, {}
-if os.path.exists('/tmp/build/wd.json'):
-    for b in json.load(open('/tmp/build/wd.json'))['results']['bindings']:
+WD = os.environ.get('DYD_WD', '/tmp/build/wd.json')
+if os.path.exists(WD):
+    for b in json.load(open(WD))['results']['bindings']:
         if 'omim' in b:
             wd_omim[b['omim']['value']] = b['ar']['value']
         if 'orph' in b:
@@ -294,14 +296,23 @@ meta = {
     'orphanet_license': 'Orphanet / Orphadata, CC BY 4.0 - https://www.orphadata.com/',
     'medlineplus': 'MedlinePlus, U.S. National Library of Medicine (links only)',
     'wikidata_license': 'Wikidata, CC0 (Arabic disease display names only)',
-    'built': datetime.date.today().isoformat(),
-    'n_dis': str(len(dis)),
-    'n_dis_enabled': str(sum(1 for d in dis.values()) if not NO_OMIM else sum(1 for k in dis if not k.startswith('OMIM'))),
-    'n_ann': str(len(ann_rows)),
-    'n_terms': str(len(rows)),
-    'n_terms_ar': str(sum(1 for r in rows if r[3])),
-    'n_dis_ar': str(sum(1 for k, v in dis.items() if (wd_orph.get(k.split(':')[1]) if k.startswith('ORPHA') else wd_omim.get(k.split(':')[1])))),
-}
+    'built': os.environ.get('DYD_BUILD_DATE') or datetime.date.today().isoformat(),
+    'n_dis': str(len(dis)),}
+# كل رقم في الميتاداتا بيتحسب من الجداول نفسها، مش من عدّاد جانبي بيتنسى
+_q = lambda sql: db.execute(sql).fetchone()[0]
+meta['n_dis'] = str(_q("SELECT count(*) FROM dis WHERE enabled=1"))
+meta['n_dis_enabled'] = str(_q("SELECT count(*) FROM dis WHERE enabled=1"))
+# عمود kind بيتضاف في patch_common.py؛ لو لسه مش موجود منسيبش الرقم غلط
+_has_kind = any(r[1] == 'kind' for r in db.execute("PRAGMA table_info(dis)"))
+if _has_kind:
+    meta['n_dis_common'] = str(_q("SELECT count(*) FROM dis WHERE enabled=1 AND kind=1"))
+    meta['n_dis_hpo'] = str(_q("SELECT count(*) FROM dis WHERE enabled=1 AND kind<>1"))
+meta['n_dis_ar'] = str(_q("SELECT count(*) FROM dis WHERE enabled=1 AND ar IS NOT NULL AND ar<>''"))
+meta['n_terms'] = str(_q("SELECT count(*) FROM terms"))
+meta['n_terms_pickable'] = str(_q("SELECT count(*) FROM terms WHERE selectable=1"))
+meta['n_terms_nolink'] = str(_q("SELECT count(*) FROM terms WHERE COALESCE(selectable,0)<>1"))
+meta['n_terms_ar'] = str(_q("SELECT count(*) FROM terms WHERE ar IS NOT NULL AND ar<>''"))
+meta['n_ann'] = str(_q("SELECT count(*) FROM ann"))
 for k, v in meta.items():
     db.execute('INSERT INTO meta VALUES(?,?)', (k, v))
 db.execute('CREATE INDEX idx_ann_term ON ann(term)')

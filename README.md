@@ -37,6 +37,26 @@ the rest are the official HPO Arabic translation shown next to the English HPO t
 Release signing uses a permanent key kept outside this repo; `ci/build_ci.sh` signs with a throwaway
 debug key because its APK is only for the emulator test.
 
+## Building the index (offline, from this repo)
+
+`app/assets/idx.bin` is generated from the datasets committed under `data/` (gzip):
+the HPO ontology, the HPO Arabic translation, the HPO disease annotations, and three
+Wikidata queries. Nothing is downloaded at build time.
+
+    bash build/make-index.sh
+
+The script unpacks `data/` into a temp directory, runs `build/mkdb.py` →
+`build/ar_diseases.py` → `build/patch_common.py` → `build/ar_diseases.py` → `build/mkidx.py`,
+and writes `app/assets/idx.bin`. The build date is pinned in `data/BUILD_DATE`, so the
+same commit produces the same index bytes.
+
+Then `ci/build_ci.sh` turns `app/` into an APK.
+
+## fastlane metadata
+
+`fastlane/metadata/android/{ar,en-US}/` holds the store listing used by F-Droid-style
+stores: title, short and full description, icon and phone screenshots.
+
 ## Test
 
 `ci/drive.py` drives the real UI on any booted emulator or device through `adb` + uiautomator and saves
