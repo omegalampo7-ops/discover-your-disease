@@ -241,12 +241,8 @@ public class ResultsActivity extends Activity {
 
         new Thread(new Runnable() {
             public void run() {
+                // الترتيب جاي من store.rank() نفسه (شائع الأول وبعده أبجدي) — مفيش فرز تاني هنا
                 final List<Store.Res> res = store.rank(sel);
-                java.util.Collections.sort(res, new java.util.Comparator<Store.Res>() {
-                    public int compare(Store.Res a, Store.Res b) {
-                        return Core.compareNames(a.d.label(), b.d.label());
-                    }
-                });
                 runOnUiThread(new Runnable() {
                     public void run() {
                         results = res;
