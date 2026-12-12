@@ -61,6 +61,16 @@ public class Ui {
     }
 
     /** حبة (pill) بلون خلفية ونص. */
+    /**
+     * اتجاه النص على حسب اللي جواه: العربي RTL، والإنجليزي اللي مالهوش حروف عربية LTR.
+     * من غير ده الاسم الإنجليزي اللي بيبدأ بأرقام زي «45,X/46,XY …» بيتقلب ويبان مكسور.
+     */
+    public static void dir(TextView t, String s) {
+        boolean ar = Core.isArabic(s);
+        // الاتجاه بس — المحاذاة زي ما الشاشة محدداها، عشان السطر الإنجليزي يفضل في مكانه
+        t.setTextDirection(ar ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
+    }
+
     public static TextView pill(Context c, String label, float sp, int fill, int textColor, boolean bold) {
         TextView t = new TextView(c);
         t.setText(label);
@@ -93,8 +103,8 @@ public class Ui {
         t.setTextSize(sp);
         t.setTextColor(color);
         t.setTypeface(typeface(c, bold));
-        t.setTextDirection(View.TEXT_DIRECTION_RTL);
         t.setLineSpacing(dp(c, 3), 1f);
+        dir(t, s);
         return t;
     }
 
