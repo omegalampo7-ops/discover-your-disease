@@ -64,3 +64,15 @@ screenshots to `shots/`. It checks the first-run disclaimer, the two-symptom res
 emergency scenario (chest pain + shortness of breath, including after pressing back and re-entering),
 the disease detail dialog, the no-match state and the sources screen. Exit codes are not trusted: every
 check prints the text it actually read off the screen, and the screenshots are the proof.
+
+## License
+
+GPL-3.0-or-later. See `LICENSE` (the full text of GPL-3.0).
+
+The app is free software: no ads, no tracking, no analytics, no third-party SDKs.
+It requests no permissions at all and has no INTERNET permission, so nothing can leave
+the device. The whole index ships inside the APK.
+
+Third-party data keeps its own license, listed in the app's About screen and in the table
+above: HPO (HPO project license), Orphanet (CC BY 4.0), Wikidata (CC0), MedlinePlus
+(links only), U.S. government public-domain pages.
