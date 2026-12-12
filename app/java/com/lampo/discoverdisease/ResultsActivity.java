@@ -126,15 +126,20 @@ public class ResultsActivity extends Activity {
                 card.setBackground(Ui.round(0xFFEAF6F5, Ui.PRIMARY, 14, this));
                 card.addView(Ui.text(this, "لازم تكلم حد", 18, Ui.PRIMARY, true));
                 card.addView(Ui.text(this, "مش لازم تعدّي ده لوحدك. كلم حد قريب منك، أو اتصل بخط دعم الصحة النفسية في مصر — مجاني وبيرد عليك حد.", 14, Ui.TEXT, false));
-                card.addView(Ui.text(this, "٠٨٠٠٨٨٨٠٧٠٠", 20, Ui.PRIMARY, true));
+                // رقمين: الخط الحالي ١٦٣٢٨ الأول، والخط القديم اللي لسه شغال تحته
+                card.addView(Ui.text(this, "١٦٣٢٨", 22, Ui.PRIMARY, true));
                 card.addView(Ui.text(this, sb.toString().trim(), 13, Ui.TEXT2, false));
-                TextView call = Ui.button(this, "اتصل بخط الدعم ٠٨٠٠٨٨٨٠٧٠٠", Ui.PRIMARY, 0xFFFFFFFF);
-                call.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.dial(ResultsActivity.this, "08008880700"); } });
+                TextView call = Ui.button(this, "اتصل بـ ١٦٣٢٨", Ui.PRIMARY, 0xFFFFFFFF);
+                call.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.dial(ResultsActivity.this, "16328"); } });
                 card.addView(call, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 10, 0, 0));
+                card.addView(Ui.text(this, "أو ٠٨٠٠٨٨٨٠٧٠٠", 18, Ui.PRIMARY, true), Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 10, 0, 0));
+                TextView call2 = Ui.button(this, "اتصل بـ ٠٨٠٠٨٨٨٠٧٠٠", Ui.PRIMARY, 0xFFFFFFFF);
+                call2.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.dial(ResultsActivity.this, "08008880700"); } });
+                card.addView(call2, Ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), this, 0, 8, 0, 0));
             } else {
                 card.setBackground(Ui.round(Ui.DANGER_LIGHT, Ui.DANGER, 14, this));
                 card.addView(Ui.text(this, "علامات خطر — اتصل بالإسعاف ١٢٣", 17, Ui.DANGER, true));
-                if (hasSuicide) card.addView(Ui.text(this, "وللضغط النفسي: خط الدعم ٠٨٠٠٨٨٨٠٧٠٠", 14, Ui.DANGER, true));
+                if (hasSuicide) card.addView(Ui.text(this, "وللضغط النفسي: ١٦٣٢٨ أو ٠٨٠٠٨٨٨٠٧٠٠", 14, Ui.DANGER, true));
                 card.addView(Ui.text(this, sb.toString().trim(), 14, Ui.TEXT, false));
                 TextView call = Ui.button(this, "اتصل بالإسعاف ١٢٣", Ui.DANGER, 0xFFFFFFFF);
                 call.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.dial(ResultsActivity.this, "123"); } });
